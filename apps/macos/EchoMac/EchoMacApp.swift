@@ -68,6 +68,7 @@ struct PlayerCommands: Commands {
             Button("Open Audio…") { player.isChoosingFiles = true }
                 .keyboardShortcut("o")
             Button("Add Music Folder…") { player.isChoosingFolder = true }
+            Button("Add Extension…") { player.isChoosingExtension = true }
         }
         CommandGroup(after: .textEditing) {
             Button("Search") { navigation.startSearch() }.keyboardShortcut("f")

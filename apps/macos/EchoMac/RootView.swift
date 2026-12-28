@@ -59,6 +59,16 @@ struct RootView: View {
         ) { result in
             if case .success(let urls) = result { player.open(urls) }
         }
+        // On a view of its own, because each view only honours one importer.
+        .background {
+            Color.clear.fileImporter(
+                isPresented: $player.isChoosingExtension,
+                allowedContentTypes: [UTType(filenameExtension: PlayerModel.extensionSuffix) ?? .data],
+                allowsMultipleSelection: true
+            ) { result in
+                if case .success(let urls) = result { urls.forEach(player.addExtension) }
+            }
+        }
         .alert(
             player.error?.header ?? "",
             isPresented: Binding(
@@ -79,25 +89,35 @@ private struct SourcePicker: View {
     @Environment(PlayerModel.self) private var player
 
     var body: some View {
-        if player.sources.count > 1 {
-            @Bindable var player = player
-            Menu {
-                Picker("Extension", selection: $player.selectedSource) {
-                    ForEach(player.sources, id: \.id) { Text($0.name).tag($0.id) }
-                }
-                .pickerStyle(.inline)
-            } label: {
-                Label(
-                    player.sources.first(where: \.isSelected)?.name ?? "Extension",
-                    systemImage: "puzzlepiece.extension.fill"
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
+        @Bindable var player = player
+        Menu {
+            Picker("Extension", selection: $player.selectedSource) {
+                ForEach(player.sources, id: \.id) { Text($0.name).tag($0.id) }
             }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .help("Choose which extension to browse")
+            .pickerStyle(.inline)
+            Divider()
+            Button("Add Extension…", systemImage: "plus") { player.isChoosingExtension = true }
+        } label: {
+            Label(
+                player.pendingExtensions > 0
+                    ? "Adding…" : player.sources.first(where: \.isSelected)?.name ?? "Extensions",
+                systemImage: "puzzlepiece.extension.fill"
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .padding(.leading, 18)
+        .padding(.trailing, 44)
+        .padding(.vertical, 14)
+        .help("Choose which extension to browse")
+        .overlay(alignment: .trailing) {
+            Button("Add Extension", systemImage: "plus") { player.isChoosingExtension = true }
+                .labelStyle(.iconOnly)
+                .fontWeight(.semibold)
+                .buttonStyle(PlayerButtonStyle(size: 26))
+                .padding(.trailing, 12)
+                .help("Add Extension")
         }
     }
 }

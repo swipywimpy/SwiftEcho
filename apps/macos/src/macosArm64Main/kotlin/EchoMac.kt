@@ -289,11 +289,23 @@ class EchoMac(resourceRoot: String, dataName: String) {
 
     // endregion
 
-    /** Installs an extension package from disk. [onResult] gets null on success, else the reason. */
-    fun installExtension(path: String, onResult: (String?) -> Unit) {
+    /**
+     * Installs an extension package from disk, replacing an older version of it, and switches to it
+     * when it can fill Home or Library. Failures arrive through [observeErrors].
+     */
+    fun installExtension(path: String, onFinished: () -> Unit) {
         scope.launch {
-            val result = runtime.extensions.installLocalFilePath(path)
-            onResult(result.exceptionOrNull()?.let { it.message ?: it.toString() })
+            runtime.extensions.installLocalFilePath(path)
+                .onSuccess { installed ->
+                    installed.firstOrNull { it.isOpenableContent }?.let { selectSource(it.id) }
+                }
+                .onFailure {
+                    session.reportError(
+                        "Could not add “${path.substringAfterLast('/')}”", it,
+                        entryId = null, extensionId = null, header = "Extension Error",
+                    )
+                }
+            onFinished()
         }
     }
 

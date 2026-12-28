@@ -28,6 +28,9 @@ final class PlayerModel {
     private(set) var error: PlayerError?
     var isChoosingFiles = false
     var isChoosingFolder = false
+    var isChoosingExtension = false
+    /// How many extensions are being added right now.
+    private(set) var pendingExtensions = 0
 
     struct PlayerError: Identifiable {
         let id: Int64
@@ -77,8 +80,13 @@ final class PlayerModel {
         ]
     }
 
+    /// Plays audio files and adds extension packages.
     func open(_ urls: [URL]) {
-        let paths = urls.filter(\.isFileURL).map { $0.path(percentEncoded: false) }
+        let files = urls.filter(\.isFileURL)
+        let packages = files.filter { $0.pathExtension.lowercased() == Self.extensionSuffix }
+        packages.forEach(addExtension)
+        let paths = files.filter { !packages.contains($0) }.map { $0.path(percentEncoded: false) }
+        if paths.isEmpty, !packages.isEmpty { return }
         engine.playLocalFiles(paths: paths) { started in
             if !started.boolValue { NSSound.beep() }
         }
@@ -97,6 +105,16 @@ final class PlayerModel {
         get { sources.first(where: \.isSelected)?.id ?? "" }
         set { engine.selectSource(id: newValue) }
     }
+    /// The sandboxed kind. Native packages can draw Compose UI, which this app does not show.
+    static let extensionSuffix = "ewasm"
+
+    func addExtension(_ url: URL) {
+        pendingExtensions += 1
+        engine.installExtension(path: url.path(percentEncoded: false)) { [weak self] in
+            MainActor.assumeIsolated { self?.pendingExtensions -= 1 }
+        }
+    }
+
     func addMusicFolder(_ url: URL) { engine.addMusicFolder(path: url.path(percentEncoded: false)) }
     func openMedia(_ link: EchoMediaLink) -> MediaPageModel { MediaPageModel(engine.openMedia(link: link)) }
     func openFeed(_ link: EchoFeedLink) -> FeedModel { FeedModel(engine.openFeed(link: link)) }
