@@ -50,6 +50,9 @@ internal fun desktopExpandHome(path: String): String {
     }
 }
 
+/** Lets another desktop front end keep its cache and crash files apart from the Compose app's. */
+private fun desktopAppDirName(): String = desktopEnv("ECHO_DESKTOP_DIR_NAME") ?: "echo"
+
 internal fun desktopCacheDir(): String {
     val base = when (NativePlatform.osFamily) {
         OsFamily.WINDOWS -> desktopEnv("LOCALAPPDATA") ?: desktopEnv("TEMP") ?: "."
@@ -59,7 +62,7 @@ internal fun desktopCacheDir(): String {
             ?: "/tmp"
     }
     val sep = desktopPathSeparator()
-    return "${base.trimEnd('/', '\\')}${sep}echo"
+    return "${base.trimEnd('/', '\\')}${sep}${desktopAppDirName()}"
 }
 
 internal fun desktopCachePath(fileName: String): String =
@@ -74,7 +77,7 @@ internal fun desktopDataDir(): String {
             ?: "/tmp"
     }
     val sep = desktopPathSeparator()
-    return "${base.trimEnd('/', '\\')}${sep}echo"
+    return "${base.trimEnd('/', '\\')}${sep}${desktopAppDirName()}"
 }
 
 internal fun desktopEnsureDirectories(path: String) {

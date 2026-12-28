@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
  */
 internal class ExtensionDeepLinkRouter(
     private val component: ExtensionComponent,
+    private val syncPlatformLinks: Boolean = true,
 ) {
     private val linkSyncChannel = Channel<List<EchoLinkRule>>(Channel.CONFLATED)
     private var linkSyncReady: Boolean = false
@@ -52,7 +53,7 @@ internal class ExtensionDeepLinkRouter(
     }
 
     fun syncLinkRulesIfNeeded(sortedExtensions: List<ManagedExtension>) {
-        if (!linkSyncReady) return
+        if (!syncPlatformLinks || !linkSyncReady) return
         val activeLinkRules = canonicalizeLinkRules(
             sortedExtensions.filter { it.enabled }.flatMap { it.enabledLinks },
         )

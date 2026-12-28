@@ -71,6 +71,7 @@ fun createExtensionComponent(
     nativeLoader: NativeExtensionLoader? = createPlatformNativeExtensionLoader(),
     watchDirectories: Boolean = true,
     autoCheckUpdates: Boolean = true,
+    syncPlatformLinks: Boolean = true,
 ): ExtensionComponent = ExtensionComponent(
     storage = createPlatformKmpStorage(appId),
     dispatcher = dispatcher,
@@ -79,6 +80,7 @@ fun createExtensionComponent(
     nativeLoader = nativeLoader,
     watchDirectories = watchDirectories,
     autoCheckUpdates = autoCheckUpdates,
+    syncPlatformLinks = syncPlatformLinks,
 )
 
 internal fun ExtensionComponent.requireLoadedHandle(extensionId: String): EchoExtensionHandle =
@@ -119,6 +121,7 @@ class ExtensionComponent(
     wasmRuntimeLoader: (suspend () -> WasmtimeRuntime)? = null,
     watchDirectories: Boolean = true,
     private val autoCheckUpdates: Boolean = true,
+    syncPlatformLinks: Boolean = true,
 ) : AutoCloseable {
 
     data class ResolvedDeepLink(
@@ -261,7 +264,7 @@ class ExtensionComponent(
         packageLoader = packageLoader,
     )
 
-    private val deepLinkRouter = ExtensionDeepLinkRouter(this)
+    private val deepLinkRouter = ExtensionDeepLinkRouter(this, syncPlatformLinks)
 
     val resolvedDeepLinks: SharedFlow<ResolvedDeepLink> = deepLinkRouter.resolvedDeepLinks
 

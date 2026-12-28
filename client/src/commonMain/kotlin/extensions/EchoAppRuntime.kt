@@ -66,6 +66,7 @@ class EchoAppRuntime(
             autoCheckUpdates: Boolean = true,
             onResumableStateChanged: ((Boolean) -> Unit)? = null,
             initializeExtensions: Boolean = true,
+            syncPlatformLinks: Boolean = true,
         ): EchoAppRuntime {
             val extensions = createExtensionComponent(
                 dispatcher = dispatcher,
@@ -74,6 +75,7 @@ class EchoAppRuntime(
                 builtInExtensions = builtInExtensions,
                 watchDirectories = watchDirectories,
                 autoCheckUpdates = autoCheckUpdates,
+                syncPlatformLinks = syncPlatformLinks,
             )
             val bridge = ExtensionPlaybackBridge(
                 extensions = extensions,
