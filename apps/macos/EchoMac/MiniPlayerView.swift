@@ -20,39 +20,33 @@ private struct MiniPlayerClearance: ViewModifier {
 
 /// Floats over every page, which scrolls behind it.
 struct MiniPlayerView: View {
-    static let height = 60.0
+    static let height = 54.0
 
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
     @State private var isCenterHovered = false
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            bar(showsVolume: true).frame(minWidth: 660, maxWidth: 780)
-            bar(showsVolume: false)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 18)
-    }
-
-    private func bar(showsVolume: Bool) -> some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 2) {
-                ShuffleButton()
+        HStack(spacing: 9) {
+            HStack(spacing: 0) {
+                ShuffleButton(isCompact: true)
                 TransportControls(isCompact: true)
-                RepeatButton()
+                RepeatButton(isCompact: true)
             }
             nowPlaying
-            if showsVolume { VolumeSlider().frame(width: 120) }
+            VolumeButton()
         }
-        .padding(.leading, 14)
-        .padding(.trailing, showsVolume ? 22 : 16)
+        .padding(.leading, 10)
+        .padding(.trailing, 12)
         .frame(height: Self.height)
         .clearGlass(in: .capsule)
         // Stops clicks between the controls from reaching the page behind the glass.
         .background { Button("") {}.buttonStyle(ClickShield()).accessibilityHidden(true) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Player")
+        .frame(maxWidth: 700)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 19)
     }
 
     private var byline: String {
@@ -60,39 +54,56 @@ struct MiniPlayerView: View {
     }
 
     private var nowPlaying: some View {
-        HStack(spacing: 11) {
+        HStack(spacing: 8) {
             Button { navigation.showsPlayer = true } label: {
-                ArtworkView(image: player.artwork, cornerRadius: 7)
-                    .frame(width: 42, height: 42)
+                ArtworkView(image: player.artwork, cornerRadius: 4)
+                    .frame(width: 34, height: 34)
                     .overlay {
                         if isCenterHovered {
-                            RoundedRectangle(cornerRadius: 7).fill(.black.opacity(0.45))
+                            RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.45))
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .fontWeight(.bold)
+                                .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(.white)
                         }
                     }
-                    .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
             }
             .buttonStyle(.plain)
             .help("Show Full Player")
             .accessibilityLabel("Show Full Player")
-            // Names in the middle, with the seek line along the bottom of the bar.
-            VStack(spacing: 1) {
-                Text(player.title).font(.callout.weight(.semibold))
-                if !byline.isEmpty {
-                    Text(byline).font(.caption).foregroundStyle(.primary.opacity(0.75))
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(player.title).fontWeight(.semibold)
+                if !byline.isEmpty { Text(byline).font(.system(size: 12)).opacity(0.9) }
             }
             .lineLimit(1)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .offset(y: isCenterHovered ? -5 : -2)
-            .overlay(alignment: .bottom) { SeekBar(style: isCenterHovered ? .inline : .line) }
+            // Makes way for the times.
+            .padding(.trailing, isCenterHovered ? 88 : 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             TrackMenu()
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Runs along the foot of the bar, from the artwork to the menu.
+        .overlay(alignment: .bottom) { SeekBar(style: isCenterHovered ? .inline : .line) }
         .contentShape(.rect)
         .onHover { hovering in withAnimation(.smooth(duration: 0.2)) { isCenterHovered = hovering } }
+    }
+}
+
+/// Keeps the slider out of the bar until it is needed.
+private struct VolumeButton: View {
+    @Environment(PlayerModel.self) private var player
+    @State private var isOpen = false
+
+    var body: some View {
+        Button("Volume", systemImage: player.volume > 0 ? "speaker.wave.3.fill" : "speaker.slash.fill") {
+            isOpen.toggle()
+        }
+        .labelStyle(.iconOnly)
+        .font(.system(size: 15))
+        .buttonStyle(PlayerButtonStyle())
+        .help("Volume")
+        .popover(isPresented: $isOpen, arrowEdge: .top) {
+            VolumeSlider().frame(width: 180).padding(16)
+        }
     }
 }
 

@@ -7,6 +7,7 @@ import dev.brahmkshatriya.echo.app.extensions.ExtensionComponent
 import dev.brahmkshatriya.echo.app.playback.QueueSource
 import dev.brahmkshatriya.echo.app.ui.feed.FeedUiState
 import dev.brahmkshatriya.echo.app.ui.feed.formatMediaSubtitle
+import dev.brahmkshatriya.echo.app.ui.feed.mediaTypeLabel
 import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
 import dev.brahmkshatriya.echo.models.Capability
 import dev.brahmkshatriya.echo.models.QuickSearchItem
@@ -23,6 +24,8 @@ data class EchoSearchState(
     val isSupported: Boolean,
     /** What the results are for. Blank while browsing. */
     val query: String,
+    /** Newest first. */
+    val recentQueries: List<String>,
     val isSuggesting: Boolean,
     val suggestions: List<EchoSuggestion>,
 )
@@ -33,7 +36,9 @@ class EchoSuggestion internal constructor(internal val item: QuickSearchItem, ex
     private val query = item as? QuickSearchItem.Query
 
     val title: String = media?.title ?: query?.query.orEmpty()
-    val subtitle: String? = media?.let { formatMediaSubtitle(it, omitDuration = true) }
+    val subtitle: String? = media?.let {
+        listOfNotNull(mediaTypeLabel(it), formatMediaSubtitle(it, omitDuration = true)).joinToString(" · ")
+    }
     val isRecent: Boolean = query?.isHistory == true
 
     /** Null for searches. */
@@ -70,6 +75,7 @@ class EchoSearch internal constructor(
             extensionName = extension?.name,
             isSupported = extension != null && Capability.SearchFeed in extension.capabilities,
             query = viewModel.submittedQuery,
+            recentQueries = viewModel.recentQueries,
             isSuggesting = viewModel.isSuggestionsOpen,
             suggestions = extensionId?.let { id -> viewModel.suggestions.map { EchoSuggestion(it, id) } }.orEmpty(),
         )
@@ -91,7 +97,9 @@ class EchoSearch internal constructor(
     /** Goes back to browsing. */
     fun clear() = viewModel.clearSearch()
 
-    fun delete(suggestion: EchoSuggestion) = viewModel.deleteSuggestion(suggestion.item)
+    fun deleteRecent(query: String) = viewModel.deleteSuggestion(QuickSearchItem.Query(query, isHistory = true))
+
+    fun clearRecents() = viewModel.recentQueries.forEach(::deleteRecent)
 
     /** For suggestions with neither a page nor a query, which are tracks and radios. */
     fun play(suggestion: EchoSuggestion) {

@@ -80,7 +80,10 @@ class SearchViewModel(
     private var suggestionGeneration: Long = 0L
     private var historyLoadJob: Job? = null
     private var historyVersion: Long = 0L
-    private var persistedRecentQueries: List<String> = emptyList()
+    private var persistedRecentQueries: List<String> by mutableStateOf(emptyList())
+
+    /** Recent searches for the selected extension, newest first. */
+    val recentQueries: List<String> get() = persistedRecentQueries
 
     val feedState: FeedUiState get() = controller.state
 

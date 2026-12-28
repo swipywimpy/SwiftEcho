@@ -20,7 +20,7 @@ struct FeedRowView: View {
         if !row.title.isEmpty { header }
         switch row.kind {
         case .tracks: tracks
-        case .categories: cards(minWidth: 190, maxWidth: 280) { CategoryTile(card: $0) }
+        case .categories: cards(minWidth: 180, maxWidth: 260) { CategoryTile(card: $0) }
         case .shelf: cards(minWidth: 150, maxWidth: 210) { MediaCardView(feed: feed, card: $0) }
         default: EmptyView()
         }
@@ -70,7 +70,7 @@ struct FeedRowView: View {
             .padding(.horizontal, pageMargin)
             .padding(.bottom, 12)
         } else {
-            Shelf(cards: row.cards, itemWidth: minWidth + 20, spacing: 20, card: card)
+            Shelf(items: row.cards, id: \.id, itemWidth: minWidth + 20, spacing: 20, card: card)
         }
     }
 
@@ -88,27 +88,30 @@ struct FeedRowView: View {
             }
             .padding(.horizontal, pageMargin - 8)
         } else {
-            Shelf(cards: row.cards, itemWidth: 330, spacing: 12, lines: 4, margin: pageMargin - 8) { TrackRowView(feed: feed, card: $0) }
+            Shelf(items: row.cards, id: \.id, itemWidth: 330, spacing: 12, lines: 4, margin: pageMargin - 8) {
+                TrackRowView(feed: feed, card: $0)
+            }
         }
     }
 }
 
 /// A row that scrolls sideways, with arrows on hover so a plain mouse can page through it.
-private struct Shelf<Card: View>: View {
-    let cards: [EchoMediaCard]
+struct Shelf<Item, Card: View>: View {
+    let items: [Item]
+    let id: KeyPath<Item, String>
     let itemWidth: Double
     let spacing: Double
     var lines = 1
     var margin = pageMargin
-    @ViewBuilder let card: (EchoMediaCard) -> Card
+    @ViewBuilder let card: (Item) -> Card
 
     @State private var isHovered = false
     @State private var width = 0.0
     /// The column at the leading edge.
     @State private var column: Int?
 
-    private var columns: [[EchoMediaCard]] {
-        stride(from: 0, to: cards.count, by: lines).map { Array(cards[$0..<min($0 + lines, cards.count)]) }
+    private var columns: [[Item]] {
+        stride(from: 0, to: items.count, by: lines).map { Array(items[$0..<min($0 + lines, items.count)]) }
     }
 
     var body: some View {
@@ -120,7 +123,7 @@ private struct Shelf<Card: View>: View {
             LazyHStack(alignment: .top, spacing: spacing) {
                 ForEach(columns.indices, id: \.self) { index in
                     VStack(spacing: 0) {
-                        ForEach(columns[index], id: \.id) { card($0) }
+                        ForEach(columns[index], id: id) { card($0) }
                     }
                     .frame(width: itemWidth)
                 }
@@ -323,25 +326,27 @@ private struct CategoryTile: View {
         Button {
             if let link = card.link { navigation.open(link) }
         } label: {
-            HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(card.title).fontWeight(.semibold).lineLimit(2)
-                    if let subtitle = card.subtitle {
-                        Text(subtitle).font(.callout).opacity(0.8).lineLimit(1)
-                    }
-                }
-                .multilineTextAlignment(.leading)
-                .padding(14)
-                Spacer(minLength: 0)
-                if card.artworkUri != nil {
-                    ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.kind.symbol, maxPixels: 160)
-                        .frame(width: 76)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(card.title).fontWeight(.bold).lineLimit(2)
+                if let subtitle = card.subtitle {
+                    Text(subtitle).font(.caption).opacity(0.85).lineLimit(1)
                 }
             }
-            .frame(height: 76)
-            .foregroundStyle(color == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
-            .background(color.map(AnyShapeStyle.init) ?? AnyShapeStyle(.quaternary))
-            .clipShape(.rect(cornerRadius: 12))
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.3), radius: 3)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 111, alignment: .bottom)
+            .background {
+                color
+                if card.artworkUri != nil {
+                    ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.kind.symbol, maxPixels: 400)
+                    LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+                }
+            }
+            .clipShape(.rect(cornerRadius: 9))
+            .overlay { RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.15), lineWidth: 0.5) }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -350,11 +355,20 @@ private struct CategoryTile: View {
     }
 
     /// Slightly darkened, so white text stays readable on the brighter colours extensions send.
-    private var color: Color? {
+    private var color: Color {
         guard let hex = card.colorHex?.trimmingCharacters(in: ["#", " "]),
-              hex.count == 6 || hex.count == 8, let value = UInt32(hex, radix: 16) else { return nil }
+              hex.count == 6 || hex.count == 8, let value = UInt32(hex, radix: 16) else {
+            return fallbackColor
+        }
         func channel(_ shift: UInt32) -> Double { Double((value >> shift) & 0xFF) / 255 * 0.8 }
         return Color(red: channel(16), green: channel(8), blue: channel(0))
+    }
+
+    /// Goes by position, which card IDs start with, so neighbours never match.
+    private var fallbackColor: Color {
+        let hues = [0.42, 0.95, 0.62, 0.72, 0.54, 0.98, 0.17, 0.05, 0.13, 0.80]
+        let position = card.id.split(separator: ":").first.flatMap { Int($0) } ?? 0
+        return Color(hue: hues[position % hues.count], saturation: 0.72, brightness: 0.75)
     }
 }
 

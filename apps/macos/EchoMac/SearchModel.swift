@@ -34,21 +34,22 @@ final class SearchModel {
         search.submit(query: text)
     }
 
-    /// Goes back to browsing, with recent searches at hand.
+    /// Goes back to browsing.
     func clear() {
         text = ""
         search.clear()
-        search.openSuggestions()
     }
 
     func openSuggestions() { search.openSuggestions() }
 
     func closeSuggestions() {
+        guard state?.isSuggesting == true else { return }
         search.closeSuggestions()
         text = state?.query ?? ""
     }
 
-    func delete(_ suggestion: EchoSuggestion) { search.delete(suggestion: suggestion) }
+    func deleteRecent(_ query: String) { search.deleteRecent(query: query) }
+    func clearRecents() { search.clearRecents() }
     func play(_ suggestion: EchoSuggestion) { search.play(suggestion: suggestion) }
 
     private func apply(_ new: EchoSearchState) {

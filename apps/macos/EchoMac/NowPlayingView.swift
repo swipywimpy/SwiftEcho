@@ -103,7 +103,7 @@ struct SeekBar: View {
         case full
         /// Only a thin line.
         case line
-        /// A thicker line between the times.
+        /// A thicker line, with the times above its end.
         case inline
     }
 
@@ -126,13 +126,20 @@ struct SeekBar: View {
                     }
                 }
             } else {
-                HStack(spacing: 8) {
-                    if style == .inline { elapsed }
-                    slider(height: style == .inline ? 5 : 3)
-                    if style == .inline { remaining }
-                }
-                // Constant, so the bar does not jump when it thickens.
-                .frame(height: 14)
+                slider(height: style == .inline ? 4 : 2)
+                    // Constant, so the bar does not jump when it thickens.
+                    .frame(height: 14)
+                    .overlay(alignment: .topTrailing) {
+                        if style == .inline {
+                            HStack(spacing: 4) {
+                                elapsed
+                                Text("/")
+                                remaining
+                            }
+                            .offset(x: -36, y: -14)
+                            .allowsHitTesting(false)
+                        }
+                    }
             }
         }
         .font(.caption.monospacedDigit())
@@ -221,31 +228,34 @@ private struct LineSlider: View {
 
 struct ShuffleButton: View {
     @Environment(PlayerModel.self) private var player
+    var isCompact = false
 
     var body: some View {
         Button("Shuffle", systemImage: "shuffle") { player.toggleShuffle() }
-            .modifier(ModeButtonStyle(isOn: player.isShuffled))
+            .modifier(ModeButtonStyle(isOn: player.isShuffled, isCompact: isCompact))
     }
 }
 
 struct RepeatButton: View {
     @Environment(PlayerModel.self) private var player
+    var isCompact = false
 
     var body: some View {
         Button("Repeat", systemImage: player.repeatMode == .one ? "repeat.1" : "repeat") { player.cycleRepeatMode() }
-            .modifier(ModeButtonStyle(isOn: player.repeatMode != .off))
+            .modifier(ModeButtonStyle(isOn: player.repeatMode != .off, isCompact: isCompact))
             .accessibilityValue(player.repeatMode == .one ? "One" : player.repeatMode == .all ? "All" : "Off")
     }
 }
 
 private struct ModeButtonStyle: ViewModifier {
     let isOn: Bool
+    let isCompact: Bool
 
     func body(content: Content) -> some View {
         content
             .labelStyle(.iconOnly)
-            .fontWeight(.semibold)
-            .buttonStyle(PlayerButtonStyle(isOn: isOn, isSecondary: true))
+            .font(.system(size: isCompact ? 11 : 13, weight: .semibold))
+            .buttonStyle(PlayerButtonStyle(size: isCompact ? 26 : 30, isOn: isOn, isSecondary: true))
             .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -269,7 +279,7 @@ struct PlayerButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .foregroundStyle(.primary.opacity(!isEnabled ? 0.3 : style.isSecondary && !style.isOn ? 0.65 : 1))
+                .foregroundStyle(.primary.opacity(!isEnabled ? 0.3 : style.isSecondary && !style.isOn ? 0.5 : 1))
                 .frame(width: style.size, height: style.size)
                 .background(.primary.opacity(style.isOn ? 0.22 : isHovered && isEnabled ? 0.12 : 0), in: .circle)
                 .scaleEffect(configuration.isPressed ? 0.88 : 1)
@@ -288,20 +298,20 @@ struct TransportControls: View {
     var body: some View {
         HStack(spacing: isCompact ? 0 : 16) {
             Button("Previous", systemImage: "backward.fill") { player.previous() }
-                .font(isCompact ? .title3 : .title)
-                .buttonStyle(PlayerButtonStyle(size: isCompact ? 36 : 52))
+                .font(isCompact ? .system(size: 15) : .title)
+                .buttonStyle(PlayerButtonStyle(size: isCompact ? 32 : 52))
                 .disabled(!player.canGoPrevious)
             Button(player.isPlaying ? "Pause" : "Play", systemImage: player.isPlaying ? "pause.fill" : "play.fill") {
                 player.togglePlayPause()
             }
-            .font(.system(size: isCompact ? 24 : 38))
+            .font(.system(size: isCompact ? 21 : 38))
             .contentTransition(.symbolEffect(.replace))
-            .buttonStyle(PlayerButtonStyle(size: isCompact ? 42 : 60))
+            .buttonStyle(PlayerButtonStyle(size: isCompact ? 36 : 60))
             .opacity(player.isLoading ? 0 : 1)
             .overlay { if player.isLoading { ProgressView().controlSize(.small) } }
             Button("Next", systemImage: "forward.fill") { player.next() }
-                .font(isCompact ? .title3 : .title)
-                .buttonStyle(PlayerButtonStyle(size: isCompact ? 36 : 52))
+                .font(isCompact ? .system(size: 15) : .title)
+                .buttonStyle(PlayerButtonStyle(size: isCompact ? 32 : 52))
                 .disabled(!player.canGoNext)
         }
         .labelStyle(.iconOnly)
