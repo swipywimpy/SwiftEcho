@@ -58,8 +58,13 @@ internal val GENRE_PALETTE = listOf(
 
 /**
  * Registers the Offline local music extension through Echo's standard [nativeExtension] contract.
+ *
+ * [onController] receives the library controller each time the extension is created, for front ends
+ * that manage music folders without the extension's Compose UI.
  */
-fun offlineBuiltInExtension(): BuiltInExtensionRegistration {
+fun offlineBuiltInExtension(
+    onController: (OfflineLibraryController) -> Unit = {},
+): BuiltInExtensionRegistration {
     val entry = EchoExtensionEntry(
         id = OFFLINE_EXTENSION_ID,
         name = "Offline",
@@ -98,6 +103,7 @@ fun offlineBuiltInExtension(): BuiltInExtensionRegistration {
             httpClient = http,
             isOnline = { network.state != NetworkState.Offline },
         )
+        onController(controller)
         val backend = OfflineExtensionBackend(controller, history)
         configureOfflineExtension(backend, controller)
     }

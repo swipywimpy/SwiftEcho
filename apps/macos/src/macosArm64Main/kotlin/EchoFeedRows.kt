@@ -1,0 +1,187 @@
+package dev.brahmkshatriya.echo.mac
+
+import dev.brahmkshatriya.echo.app.playback.QueueSource
+import dev.brahmkshatriya.echo.app.ui.feed.FeedUiState
+import dev.brahmkshatriya.echo.app.ui.feed.buildTrackIndicesForMediaItems
+import dev.brahmkshatriya.echo.app.ui.feed.formatDurationMs
+import dev.brahmkshatriya.echo.app.ui.feed.formatMediaSubtitle
+import dev.brahmkshatriya.echo.models.Album
+import dev.brahmkshatriya.echo.models.Artist
+import dev.brahmkshatriya.echo.models.FeedItem
+import dev.brahmkshatriya.echo.models.FeedRef
+import dev.brahmkshatriya.echo.models.ImageSource
+import dev.brahmkshatriya.echo.models.MediaItem
+import dev.brahmkshatriya.echo.models.Playability
+import dev.brahmkshatriya.echo.models.Playlist
+import dev.brahmkshatriya.echo.models.Radio
+import dev.brahmkshatriya.echo.models.StandardFeedItem
+import dev.brahmkshatriya.echo.models.Track
+
+/**
+ * Flattens a feed into rows. Neighbouring loose items become one row, as in the Compose app.
+ * Items that draw their own Compose UI are left out.
+ */
+internal fun buildFeedRows(state: FeedUiState, extensionId: String, source: QueueSource): List<EchoFeedRow> =
+    FeedRowBuilder(state, extensionId, source).build()
+
+private class FeedRowBuilder(
+    private val state: FeedUiState,
+    private val extensionId: String,
+    private val source: QueueSource,
+) {
+    private val items: List<FeedItem> = state.displayItems
+    private val rows = mutableListOf<EchoFeedRow>()
+
+    fun build(): List<EchoFeedRow> {
+        var index = 0
+        while (index < items.size) {
+            val item = items[index]
+            var end = index + 1
+            when (item) {
+                is StandardFeedItem.Section -> addSection(index, item)
+                is StandardFeedItem.TrackList -> addRow(
+                    index, item.id, EchoRowKind.Tracks, item.title, item.subtitle, item.more,
+                    isGrid = item.layout == StandardFeedItem.Layout.Grid,
+                    cards = sectionCards(item.tracks, item.title, item.more),
+                )
+                is StandardFeedItem.Categories -> addRow(
+                    index, item.id, EchoRowKind.Categories, item.title, item.subtitle, item.more,
+                    isGrid = item.layout == StandardFeedItem.Layout.Grid,
+                    cards = item.categories.mapIndexed(::categoryCard),
+                )
+                is StandardFeedItem.Header ->
+                    addRow(index, item.id, EchoRowKind.Header, item.title, item.subtitle)
+                is StandardFeedItem.Media -> {
+                    val isTrack = item.item is Track
+                    end = runEnd(index) { it is StandardFeedItem.Media && (it.item is Track) == isTrack }
+                    addRow(
+                        index, item.id, if (isTrack) EchoRowKind.Tracks else EchoRowKind.Shelf,
+                        isGrid = true, cards = (index until end).map(::looseCard),
+                    )
+                }
+                is StandardFeedItem.Category -> {
+                    end = runEnd(index) { it is StandardFeedItem.Category }
+                    addRow(
+                        index, item.id, EchoRowKind.Categories, isGrid = true,
+                        cards = (index until end).map { categoryCard(it, items[it] as StandardFeedItem.Category) },
+                    )
+                }
+                else -> Unit
+            }
+            index = end
+        }
+        return rows
+    }
+
+    private inline fun runEnd(start: Int, matches: (FeedItem) -> Boolean): Int {
+        var end = start + 1
+        while (end < items.size && matches(items[end])) end++
+        return end
+    }
+
+    /** Extensions may repeat an ID, so rows and cards also carry their position. */
+    private fun addRow(
+        index: Int,
+        id: String,
+        kind: EchoRowKind,
+        title: String = "",
+        subtitle: String? = null,
+        more: FeedRef? = null,
+        isGrid: Boolean = false,
+        cards: List<EchoMediaCard> = emptyList(),
+    ) {
+        if (kind != EchoRowKind.Header && cards.isEmpty()) return
+        rows += EchoFeedRow(
+            id = "$index:$id",
+            kind = kind,
+            title = title,
+            subtitle = subtitle?.takeIf { it.isNotBlank() },
+            isGrid = isGrid,
+            cards = cards,
+            more = more?.let { link(it, title, subtitle) },
+        )
+    }
+
+    private fun addSection(index: Int, section: StandardFeedItem.Section) = addRow(
+        index, section.id, EchoRowKind.Shelf, section.title, section.subtitle, section.more,
+        isGrid = section.layout == StandardFeedItem.Layout.Grid,
+        cards = sectionCards(section.items, section.title, section.more),
+    )
+
+    /** Playing a track in a section queues the section's other tracks too. */
+    private fun sectionCards(media: List<MediaItem>, title: String, more: FeedRef?): List<EchoMediaCard> {
+        val tracks = media.filterIsInstance<Track>()
+        val indices = buildTrackIndicesForMediaItems(media)
+        val source = shelfSource(title, more)
+        return media.mapIndexed { index, item ->
+            mediaCard(index, item, CardQueue(tracks, indices[index], source))
+        }
+    }
+
+    /** Loose tracks queue the whole feed only when it offers Play and Shuffle, as in the Compose app. */
+    private fun looseCard(index: Int): EchoMediaCard {
+        val item = (items[index] as StandardFeedItem.Media).item
+        val tracks = if (state.buttons.showPlayAndShuffle) state.extractedTracks else null
+        return mediaCard(index, item, CardQueue(tracks, state.extractedTrackIndexByItemIndex[index], source))
+    }
+
+    private fun mediaCard(index: Int, item: MediaItem, queue: CardQueue): EchoMediaCard {
+        val track = item as? Track
+        return EchoMediaCard(
+            id = "$index:${item.id}",
+            kind = when (item) {
+                is Track -> EchoCardKind.Track
+                is Album -> EchoCardKind.Album
+                is Artist -> EchoCardKind.Artist
+                is Playlist -> EchoCardKind.Playlist
+                is Radio -> EchoCardKind.Radio
+            },
+            title = item.title,
+            subtitle = formatMediaSubtitle(item, omitDuration = true),
+            duration = formatDurationMs(track?.durationMs),
+            artworkUri = item.cover.displayUri(),
+            artworkHeaders = (item.cover as? ImageSource.Url)?.headers.orEmpty(),
+            colorHex = null,
+            isPlayable = track == null || track.playability == Playability.Playable,
+            trackKey = track?.let { trackKey(extensionId, it) },
+            link = null,
+            item = item,
+            queue = queue.takeIf { track != null },
+        )
+    }
+
+    private fun categoryCard(index: Int, category: StandardFeedItem.Category) = EchoMediaCard(
+        id = "$index:${category.id}",
+        kind = EchoCardKind.Category,
+        title = category.title,
+        subtitle = category.subtitle?.takeIf { it.isNotBlank() },
+        duration = null,
+        artworkUri = category.image.displayUri(),
+        artworkHeaders = (category.image as? ImageSource.Url)?.headers.orEmpty(),
+        colorHex = category.backgroundColor,
+        isPlayable = false,
+        trackKey = null,
+        link = category.feed?.let { link(it, category.title, category.subtitle) },
+        item = null,
+        queue = null,
+    )
+
+    private fun link(ref: FeedRef, title: String, subtitle: String?) = EchoFeedLink(
+        title = ref.title?.takeIf { it.isNotBlank() } ?: title.ifBlank { "Feed" },
+        subtitle = ref.subtitle?.takeIf { it.isNotBlank() } ?: subtitle?.takeIf { it.isNotBlank() },
+        extensionId = extensionId,
+        ref = ref,
+    )
+
+    private fun shelfSource(title: String, more: FeedRef?): QueueSource = when {
+        more != null -> link(more, title, null).let { QueueSource.Feed(extensionId, more, it.title, it.subtitle) }
+        source is QueueSource.MainTab && title.isNotBlank() -> source.copy(shelfTitle = title)
+        else -> source
+    }
+}
+
+private fun ImageSource?.displayUri(): String? = when (this) {
+    is ImageSource.Url -> url
+    is ImageSource.Uri -> uri
+    else -> null
+}

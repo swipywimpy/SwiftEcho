@@ -1,44 +1,22 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The same destinations as the engine's `MainRoute`.
-enum MainRoute: String, CaseIterable, Identifiable {
-    case home, search, library
-
-    var id: Self { self }
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .home: "Home"
-        case .search: "Search"
-        case .library: "Library"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .home: "house"
-        case .search: "magnifyingglass"
-        case .library: "bookmark"
-        }
-    }
-}
-
 struct RootView: View {
     @Environment(PlayerModel.self) private var player
-    @SceneStorage("mainRoute") private var route = MainRoute.home
+    @Environment(NavigationModel.self) private var navigation
 
     var body: some View {
         @Bindable var player = player
+        @Bindable var navigation = navigation
         NavigationSplitView {
-            List(selection: selection) {
+            List(selection: $navigation.selection) {
                 ForEach(MainRoute.allCases) { route in
                     Label(route.title, systemImage: route.symbol)
                 }
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 280)
         } detail: {
-            DetailView(route: route)
+            DetailView()
         }
         .frame(minWidth: 700, minHeight: 480)
         .dropDestination(for: URL.self) { urls, _ in
@@ -65,65 +43,52 @@ struct RootView: View {
             Text(error.message)
         }
     }
-
-    /// Choosing a destination also closes the full player, which covers the detail column.
-    private var selection: Binding<MainRoute?> {
-        Binding(
-            get: { route },
-            set: {
-                guard let newRoute = $0 else { return }
-                route = newRoute
-                player.isExpanded = false
-            }
-        )
-    }
 }
 
 private struct DetailView: View {
     @Environment(PlayerModel.self) private var player
-    let route: MainRoute
-
-    private var showsFullPlayer: Bool { player.isExpanded && player.hasMedia }
+    @Environment(NavigationModel.self) private var navigation
 
     var body: some View {
-        ZStack {
-            if showsFullPlayer {
-                NowPlayingView()
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else {
-                RouteView(route: route)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        if player.hasMedia { MiniPlayerView() }
+        @Bindable var navigation = navigation
+        @Bindable var player = player
+        NavigationStack(path: $navigation.path) {
+            RouteView(route: navigation.route)
+                .miniPlayerBar()
+                .navigationDestination(for: Destination.self) { destination in
+                    switch destination {
+                    case .feed(let link):
+                        FeedView(feed: navigation.feed(for: link), title: link.title).miniPlayerBar()
+                    case .player:
+                        NowPlayingView().navigationTitle("Now Playing")
                     }
-                    .transition(.opacity)
-            }
-        }
-        .animation(.smooth(duration: 0.25), value: showsFullPlayer)
-        .navigationTitle(showsFullPlayer ? "Now Playing" : route.title)
-        .toolbar {
-            if showsFullPlayer {
-                ToolbarItem(placement: .navigation) {
-                    Button("Close Player", systemImage: "chevron.down") { player.isExpanded = false }
-                        .help("Close Player")
                 }
-            }
+        }
+        .id(navigation.route)
+        // Not next to the other importer: a view only honours one.
+        .fileImporter(isPresented: $player.isChoosingFolder, allowedContentTypes: [.folder]) { result in
+            if case .success(let url) = result { player.addMusicFolder(url) }
         }
     }
 }
 
-/// Stands in for the destinations until their screens exist.
 private struct RouteView: View {
     @Environment(PlayerModel.self) private var player
     let route: MainRoute
 
     var body: some View {
-        ContentUnavailableView {
-            Label(route.title, systemImage: route.symbol)
-        } description: {
-            Text("This screen isn’t built yet. You can still play audio files.")
-        } actions: {
-            Button("Open Audio…") { player.isChoosingFiles = true }
+        switch route {
+        case .home:
+            FeedView(feed: player.home, title: "Home", showsSources: true)
+        case .library:
+            FeedView(feed: player.library, title: "Library", showsSources: true)
+        case .search:
+            ContentUnavailableView(
+                "Search",
+                systemImage: route.symbol,
+                description: Text("This screen isn’t built yet.")
+            )
+            .navigationTitle("Search")
         }
     }
 }

@@ -24,7 +24,7 @@ private val MONTH_NAMES = listOf(
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 )
 
-internal fun formatDurationMs(durationMs: Long?): String? {
+fun formatDurationMs(durationMs: Long?): String? {
     if (durationMs == null || durationMs <= 0L) return null
     val totalSeconds = durationMs / 1000L
     val hours = totalSeconds / 3600L
@@ -136,7 +136,7 @@ internal fun mediaTitleInlineIcon(item: MediaItem): DrawableResource? = when (it
     is Track, is Artist -> null
 }
 
-internal fun formatMediaSubtitle(
+fun formatMediaSubtitle(
     item: MediaItem,
     omitDuration: Boolean = false,
 ): String? {

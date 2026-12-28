@@ -5,7 +5,7 @@ import dev.brahmkshatriya.echo.app.storage.FeedCacheScope
 import dev.brahmkshatriya.echo.models.Capability
 import dev.brahmkshatriya.echo.models.ExtensionEvent
 
-internal class LibraryViewModel(
+class LibraryViewModel(
     extensionComponent: ExtensionComponent,
 ) : ExtensionFeedScreenViewModel(
     extensionComponent = extensionComponent,

@@ -3,16 +3,35 @@
 package dev.brahmkshatriya.echo.mac
 
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import dev.brahmkshatriya.echo.app.extensions.EchoAppRuntime
 import dev.brahmkshatriya.echo.app.extensions.ExtensionLoadState
 import dev.brahmkshatriya.echo.app.extensions.ManagedExtension
 import dev.brahmkshatriya.echo.app.platform.createPlaybackComponent
+import dev.brahmkshatriya.echo.app.playback.QueueMainTab
 import dev.brahmkshatriya.echo.app.playback.isPlayableAudioFile
 import dev.brahmkshatriya.echo.app.playback.playLocalAudioFiles
+import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
+import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
+import dev.brahmkshatriya.echo.app.ui.main.HomeViewModel
+import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
 import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
+import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
+import dev.brahmkshatriya.echo.offline.OfflineLibraryController
 import dev.brahmkshatriya.echo.offline.offlineBuiltInExtension
+import dev.brahmkshatriya.echo.offline.source.NativeLocalMusicSource
+import dev.brahmkshatriya.echo.models.Capability
+import dev.brahmkshatriya.echo.models.ImageSource
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSHomeDirectory
@@ -37,11 +56,14 @@ class EchoMac(resourceRoot: String, dataName: String) {
         setenv("ECHO_DESKTOP_DIR_NAME", dataName, 1)
     }
 
+    /** Null until the offline extension has loaded. */
+    private val offline = MutableStateFlow<OfflineLibraryController?>(null)
+
     private val runtime = EchoAppRuntime.create(
         playback = createPlaybackComponent(),
         builtInExtensions = listOf(
             kmplayerBuiltInExtension(),
-            offlineBuiltInExtension(),
+            offlineBuiltInExtension(onController = { offline.value = it }),
         ),
         appId = dataName,
         // The shared "Echo Link Opener" helper belongs to the Compose app.
@@ -89,6 +111,8 @@ class EchoMac(resourceRoot: String, dataName: String) {
             artist = media?.artist.orEmpty(),
             album = media?.album.orEmpty(),
             artworkUri = media?.artworkUri,
+            artworkHeaders = (media?.sourceTrack?.cover as? ImageSource.Url)?.headers.orEmpty(),
+            trackKey = media?.sourceTrack?.let { trackKey(media.extensionId.orEmpty(), it) },
             isPlaying = session.isPlaying,
             isLoading = session.isLoading,
             canGoNext = session.nextEntryId() != null,
@@ -103,6 +127,95 @@ class EchoMac(resourceRoot: String, dataName: String) {
             positionMs = state?.positionMs?.toDouble() ?: 0.0,
             durationMs = state?.durationMs?.toDouble() ?: 0.0,
         )
+    }
+
+    // endregion
+
+    // region Feeds
+
+    private val viewModels = ViewModelStore()
+
+    /** Created on first use, like the Compose app's tabs, and kept until [shutdown]. */
+    val home: EchoFeed by lazy {
+        mainFeed("home", HomeViewModel(runtime.extensions), Capability.HomeFeed, QueueMainTab.Home)
+    }
+
+    val library: EchoFeed by lazy {
+        mainFeed("library", LibraryViewModel(runtime.extensions), Capability.LibraryFeed, QueueMainTab.Library)
+    }
+
+    private fun mainFeed(
+        key: String,
+        viewModel: ExtensionFeedScreenViewModel,
+        capability: Capability,
+        tab: QueueMainTab,
+    ): EchoFeed {
+        viewModels.put(key, viewModel)
+        return EchoFeed(runtime, scope, MainFeedModel(runtime.extensions, viewModel, capability, tab))
+    }
+
+    /** Opens the feed behind a "See All" link or a category. Call [EchoFeed.close] when it leaves the screen. */
+    fun openFeed(link: EchoFeedLink): EchoFeed {
+        val key = "feed:${nextFeedId++}"
+        val viewModel = FeedPageViewModel(runtime.extensions, link.extensionId, link.ref)
+        viewModels.put(key, viewModel)
+        return EchoFeed(runtime, scope, FeedPageModel(runtime.extensions, viewModel, link)) {
+            // Replacing a stored view model clears the old one.
+            viewModels.put(key, ClosedFeed())
+        }
+    }
+
+    private var nextFeedId = 0
+
+    /** Extensions that can fill Home and Library. */
+    fun observeSources(onChange: (List<EchoSource>) -> Unit): EchoSubscription =
+        observe(
+            {
+                val selected = runtime.extensions.selectedContentExtension?.id
+                runtime.extensions.contentExtensions.map { EchoSource(it.id, it.name, it.id == selected, it.id == OFFLINE_EXTENSION_ID) }
+            },
+            onChange,
+        )
+
+    fun selectSource(id: String) {
+        scope.launch {
+            runtime.extensions.selectContentExtension(id).onFailure {
+                session.reportError("Could not switch extension", it, entryId = null, extensionId = id, header = "Extension Error")
+            }
+        }
+    }
+
+    /** Emits nothing until the local library is ready. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeMusicFolders(onChange: (EchoMusicFolders) -> Unit): EchoSubscription {
+        val job = scope.launch {
+            offline.filterNotNull()
+                .flatMapLatest { controller ->
+                    combine(controller.roots, controller.scanState) { roots, scan ->
+                        EchoMusicFolders(roots.isNotEmpty(), scan.isScanning, scan.scannedFiles, scan.totalFiles)
+                    }
+                }
+                .distinctUntilChanged()
+                .collect { onChange(it) }
+        }
+        return EchoSubscription { job.cancel() }
+    }
+
+    /** Adds a folder to the local library, switches to that library and scans the folder. */
+    fun addMusicFolder(path: String) {
+        selectSource(OFFLINE_EXTENSION_ID)
+        scope.launch {
+            try {
+                offline.filterNotNull().first().addRoot(NativeLocalMusicSource.rootForPath(path))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                session.reportError(
+                    "Could not add the music folder", e,
+                    entryId = null, extensionId = OFFLINE_EXTENSION_ID, header = "Library Error",
+                )
+            }
+        }
     }
 
     // endregion
@@ -148,6 +261,7 @@ class EchoMac(resourceRoot: String, dataName: String) {
 
     /** Saves the playback position and stops helper processes. Call before the app terminates. */
     fun shutdown(onFinished: () -> Unit) {
+        viewModels.clear()
         // The session scope is cancelled while closing, so this has to outlive it.
         kotlinx.coroutines.MainScope().launch {
             val finished = withTimeoutOrNull(SHUTDOWN_TIMEOUT_MS.milliseconds) {

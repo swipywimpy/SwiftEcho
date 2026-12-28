@@ -9,19 +9,35 @@ struct EchoMacApp: App {
         Window("Echo", id: "main") {
             RootView()
                 .environment(delegate.player)
+                .environment(delegate.navigation)
         }
         .defaultSize(width: 960, height: 640)
-        .commands { PlayerCommands(player: delegate.player) }
+        .commands { PlayerCommands(player: delegate.player, navigation: delegate.navigation) }
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let player = PlayerModel()
+    private(set) lazy var navigation = NavigationModel(player: player)
 
     /// Unlike `onOpenURL`, this gets files opened together in one call, so they form one queue.
     func application(_ application: NSApplication, open urls: [URL]) {
         player.open(urls)
+    }
+
+    /// Menu shortcuts run before text fields see a key, so give Space and ⌘← / ⌘→ back while typing.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+            let isPlaybackKey = switch event.specialKey {
+            case .leftArrow, .rightArrow: modifiers == .command
+            default: modifiers.isEmpty && event.charactersIgnoringModifiers == " "
+            }
+            guard isPlaybackKey, let text = event.window?.firstResponder as? NSTextView else { return event }
+            text.keyDown(with: event)
+            return nil
+        }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -45,11 +61,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct PlayerCommands: Commands {
     let player: PlayerModel
+    let navigation: NavigationModel
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("Open Audio…") { player.isChoosingFiles = true }
                 .keyboardShortcut("o")
+            Button("Add Music Folder…") { player.isChoosingFolder = true }
+        }
+        CommandGroup(before: .sidebar) {
+            Button("Refresh") { navigation.currentFeed?.refresh() }
+                .keyboardShortcut("r")
+                .disabled(navigation.currentFeed == nil)
+            Picker("Extension", selection: Bindable(player).selectedSource) {
+                ForEach(player.sources, id: \.id) { Text($0.name).tag($0.id) }
+            }
+            Divider()
         }
         CommandMenu("Playback") {
             Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
@@ -63,8 +90,8 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut(.leftArrow)
                 .disabled(!player.canGoPrevious)
             Divider()
-            Button(player.isExpanded ? "Hide Full Player" : "Show Full Player") {
-                player.isExpanded.toggle()
+            Button(navigation.showsPlayer ? "Hide Full Player" : "Show Full Player") {
+                navigation.showsPlayer.toggle()
             }
             .keyboardShortcut("f", modifiers: [.command, .shift])
             .disabled(!player.hasMedia)

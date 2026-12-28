@@ -11,6 +11,9 @@ final class PlayerModel {
     private(set) var artist = ""
     private(set) var album = ""
     private(set) var artwork: NSImage?
+    private(set) var trackKey: String?
+    private(set) var sources: [EchoSource] = []
+    private(set) var musicFolders: EchoMusicFolders?
     private(set) var isPlaying = false
     private(set) var isLoading = false
     private(set) var canGoNext = false
@@ -19,7 +22,7 @@ final class PlayerModel {
     private(set) var durationMs = 0.0
     private(set) var error: PlayerError?
     var isChoosingFiles = false
-    var isExpanded = false
+    var isChoosingFolder = false
 
     struct PlayerError: Identifiable {
         let id: Int64
@@ -30,6 +33,9 @@ final class PlayerModel {
     @ObservationIgnored private let engine: EchoMac
     @ObservationIgnored private var subscriptions: [EchoSubscription] = []
     @ObservationIgnored private var artworkUri: String?
+    @ObservationIgnored private var artworkTask: Task<Void, Never>?
+    @ObservationIgnored private(set) lazy var home = FeedModel(engine.home)
+    @ObservationIgnored private(set) lazy var library = FeedModel(engine.library)
 
     init() {
         guard let resources = Bundle.main.resourcePath else {
@@ -56,6 +62,12 @@ final class PlayerModel {
                     }
                 }
             },
+            engine.observeSources { [weak self] sources in
+                MainActor.assumeIsolated { self?.sources = sources }
+            },
+            engine.observeMusicFolders { [weak self] folders in
+                MainActor.assumeIsolated { self?.musicFolders = folders }
+            },
         ]
     }
 
@@ -71,6 +83,13 @@ final class PlayerModel {
     func previous() { engine.previous() }
     func seek(toMs position: Double) { engine.seekTo(positionMs: position) }
     func setAppInForeground(_ foreground: Bool) { engine.setAppInForeground(foreground: foreground) }
+
+    var selectedSource: String {
+        get { sources.first(where: \.isSelected)?.id ?? "" }
+        set { engine.selectSource(id: newValue) }
+    }
+    func addMusicFolder(_ url: URL) { engine.addMusicFolder(path: url.path(percentEncoded: false)) }
+    func openFeed(_ link: EchoFeedLink) -> FeedModel { FeedModel(engine.openFeed(link: link)) }
 
     func dismissError() {
         guard let error else { return }
@@ -92,11 +111,19 @@ final class PlayerModel {
         isLoading = state.isLoading
         canGoNext = state.canGoNext
         canGoPrevious = state.canGoPrevious
+        trackKey = state.trackKey
         if artworkUri != state.artworkUri {
             artworkUri = state.artworkUri
-            artwork = state.artworkUri
-                .flatMap(URL.init(string:))
-                .flatMap { $0.isFileURL ? NSImage(contentsOf: $0) : nil }
+            loadArtwork(state.artworkUri, headers: state.artworkHeaders)
+        }
+    }
+
+    private func loadArtwork(_ uri: String?, headers: [String: String]) {
+        artworkTask?.cancel()
+        guard let uri else { return artwork = nil }
+        artworkTask = Task {
+            let image = await ArtworkLoader.shared.image(uri, headers: headers, maxPixels: 1024)
+            if !Task.isCancelled { artwork = image }
         }
     }
 }

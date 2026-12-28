@@ -115,13 +115,13 @@ private fun FeedQuery.canonicalKey(): String {
     return "s=${search.orEmpty()}|o=${sortId.orEmpty()}|r=$isReversed|i=$includedPart|e=$excludedPart"
 }
 
-internal class FeedPageViewModel(
+class FeedPageViewModel(
     private val extensionComponent: ExtensionComponent,
     private val extensionId: String,
     private val ref: FeedRef,
 ) : ViewModel() {
     private val refKey: String = ref.identityKey()
-    val controller = FeedController(
+    internal val controller = FeedController(
         scope = viewModelScope,
         initialButtons = FeedPageDefaultButtons,
         onLoadError = { err, classified ->
@@ -211,6 +211,7 @@ internal class FeedPageViewModel(
     fun refresh() = controller.refresh()
     fun retry() = controller.retry()
     fun loadMore() = controller.loadMore()
+    fun createTrackPaginationSeed() = controller.createTrackPaginationSeed()
     fun setSearchExpanded(expanded: Boolean) = controller.setSearchExpanded(expanded)
     fun setSearchQuery(query: String) = controller.setSearchQuery(query)
     fun submitSearch() = controller.submitSearch()

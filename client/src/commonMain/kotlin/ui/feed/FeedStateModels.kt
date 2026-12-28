@@ -43,7 +43,7 @@ internal enum class LocalFeedSortOption(val label: String) {
 }
 
 @Immutable
-internal data class FeedFilterSortSelection(
+data class FeedFilterSortSelection(
     val sortId: String? = null,
     val isReversed: Boolean = false,
     val filters: Map<String, List<String>> = emptyMap(),
@@ -51,7 +51,7 @@ internal data class FeedFilterSortSelection(
 )
 
 @Immutable
-internal data class FeedErrorState(
+data class FeedErrorState(
     val title: String,
     val details: String,
     val isLoginRequired: Boolean = false,
@@ -62,7 +62,7 @@ internal data class FeedErrorState(
 )
 
 @Immutable
-internal data class FeedUiState(
+data class FeedUiState(
     val tabs: List<Tab> = emptyList(),
     val selectedTabId: String? = null,
     val rawItems: List<FeedItem> = emptyList(),
@@ -204,7 +204,7 @@ internal fun countActiveFilterSortSelections(
     return count
 }
 
-internal fun buildTrackIndicesForMediaItems(items: List<MediaItem>): IntArray {
+fun buildTrackIndicesForMediaItems(items: List<MediaItem>): IntArray {
     val indices = IntArray(items.size) { -1 }
     var trackOffset = 0
     for (i in items.indices) {

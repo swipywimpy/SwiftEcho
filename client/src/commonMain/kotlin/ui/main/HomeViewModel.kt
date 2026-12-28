@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 /**
  * Shared ViewModel base for extension-scoped main feed tabs (Home and Library).
  */
-internal abstract class ExtensionFeedScreenViewModel(
+abstract class ExtensionFeedScreenViewModel internal constructor(
     private val extensionComponent: ExtensionComponent,
     private val requiredCapability: Capability,
     private val invalidationScope: ExtensionEvent.FeedInvalidated.Scope,
@@ -42,7 +42,7 @@ internal abstract class ExtensionFeedScreenViewModel(
     private val tabsLoader: suspend EchoExtensionHandle.() -> List<Tab>,
     private val pageLoader: suspend EchoExtensionHandle.(tab: Tab?, cursor: String?) -> FeedPage<FeedItem>,
 ) : ViewModel() {
-    val controller = FeedController(
+    internal val controller = FeedController(
         scope = viewModelScope,
         initialButtons = defaultButtons,
         onLoadError = { err, classified ->
@@ -141,6 +141,7 @@ internal abstract class ExtensionFeedScreenViewModel(
     fun refresh() = controller.refresh()
     fun retry() = controller.retry()
     fun loadMore() = controller.loadMore()
+    fun createTrackPaginationSeed() = controller.createTrackPaginationSeed()
     fun setSearchExpanded(expanded: Boolean) = controller.setSearchExpanded(expanded)
     fun setSearchQuery(query: String) = controller.setSearchQuery(query)
     fun submitSearch() = controller.submitSearch()
@@ -163,7 +164,7 @@ internal abstract class ExtensionFeedScreenViewModel(
     )
 }
 
-internal class HomeViewModel(
+class HomeViewModel(
     extensionComponent: ExtensionComponent,
 ) : ExtensionFeedScreenViewModel(
     extensionComponent = extensionComponent,
