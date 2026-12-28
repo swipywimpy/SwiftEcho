@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(NavigationModel.self) private var navigation
     /// Where the pages are, so the floating player can centre itself over them.
     @State private var detailFrame = CGRect.zero
+    @FocusState private var isSidebarFocused: Bool
 
     var body: some View {
         @Bindable var player = player
@@ -16,16 +17,23 @@ struct RootView: View {
                     Label {
                         Text(route.title)
                     } icon: {
-                        Image(systemName: route.symbol).foregroundStyle(.tint)
+                        // The focused row is filled with the tint, which would hide the icon.
+                        let isFilled = isSidebarFocused && navigation.selection == route
+                        Image(systemName: route.symbol)
+                            .foregroundStyle(isFilled ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
                     }
                 }
             }
+            .focused($isSidebarFocused)
             .safeAreaInset(edge: .bottom) { SourcePicker() }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
         } detail: {
             DetailView()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("window")) } action: { detailFrame = $0 }
         }
+        // With keyboard navigation on, the player's first button would start out focused.
+        .defaultFocus($isSidebarFocused, true)
+        .onAppear { isSidebarFocused = true }
         .coordinateSpace(.named("window"))
         // One player above everything, so it stays put while pages change beneath it.
         .overlay(alignment: .bottomLeading) {

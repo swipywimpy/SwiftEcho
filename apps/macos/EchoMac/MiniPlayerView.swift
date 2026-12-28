@@ -41,7 +41,7 @@ struct MiniPlayerView: View {
         .frame(height: Self.height)
         .clearGlass(in: .capsule)
         // Stops clicks between the controls from reaching the page behind the glass.
-        .background { Button("") {}.buttonStyle(ClickShield()).accessibilityHidden(true) }
+        .background { Button("") {}.buttonStyle(ClickShield()).focusable(false).accessibilityHidden(true) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Player")
         .frame(maxWidth: 700)
