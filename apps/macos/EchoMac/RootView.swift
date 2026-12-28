@@ -29,7 +29,7 @@ struct RootView: View {
                 }
             }
             .focused($isSidebarFocused)
-            .safeAreaInset(edge: .bottom) { SourcePicker() }
+            .safeAreaInset(edge: .bottom, spacing: 0) { SourcePicker() }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
             .toolbar(removing: navigation.showsPlayer ? .sidebarToggle : nil)
         } detail: {
@@ -126,18 +126,10 @@ private struct SourcePicker: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
-        .padding(.leading, 18)
-        .padding(.trailing, 44)
+        .padding(.horizontal, 18)
         .padding(.vertical, 14)
         .help("Choose which extension to browse")
-        .overlay(alignment: .trailing) {
-            Button("Add Extension", systemImage: "plus") { player.isChoosingExtension = true }
-                .labelStyle(.iconOnly)
-                .fontWeight(.semibold)
-                .buttonStyle(PlayerButtonStyle(size: 26))
-                .padding(.trailing, 12)
-                .help("Add Extension")
-        }
+        .overlay(alignment: .top) { Divider() }
     }
 }
 

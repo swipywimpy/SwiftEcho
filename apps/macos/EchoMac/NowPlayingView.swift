@@ -13,7 +13,9 @@ struct NowPlayingView: View {
                 SidePanel(kind: panel)
                     // The accent colour can vanish against the artwork.
                     .tint(.white)
-                    .frame(maxWidth: 520, maxHeight: .infinity)
+                    .frame(maxWidth: 640, maxHeight: .infinity)
+                    // Starts at the middle of the window, like Music.
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
