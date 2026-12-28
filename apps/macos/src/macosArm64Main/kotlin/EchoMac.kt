@@ -15,6 +15,7 @@ import dev.brahmkshatriya.echo.app.playback.isPlayableAudioFile
 import dev.brahmkshatriya.echo.app.playback.playLocalAudioFiles
 import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
 import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
+import dev.brahmkshatriya.echo.app.ui.feed.formatDurationMs
 import dev.brahmkshatriya.echo.app.ui.main.HomeViewModel
 import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
 import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
@@ -142,6 +143,48 @@ class EchoMac(resourceRoot: String, dataName: String) {
             positionMs = state?.positionMs?.toDouble() ?: 0.0,
             durationMs = state?.durationMs?.toDouble() ?: 0.0,
         )
+    }
+
+    // endregion
+
+    val lyrics: EchoLyrics by lazy { EchoLyrics(runtime, scope) }
+
+    // region Queue
+
+    /** The whole queue in playing order, including what already played. */
+    fun observeQueue(onChange: (List<EchoQueueItem>) -> Unit): EchoSubscription =
+        observe(
+            {
+                session.entries.map { entry ->
+                    val media = entry.media
+                    EchoQueueItem(
+                        id = entry.id,
+                        title = media.title,
+                        artist = media.artist,
+                        duration = formatDurationMs(media.durationMs),
+                        artworkUri = media.artworkUri,
+                        artworkHeaders = media.sourceTrack?.cover.displayHeaders(),
+                    )
+                }
+            },
+            onChange,
+        )
+
+    fun playQueueItem(id: Int) {
+        session.selectEntry(id)
+        session.play()
+    }
+
+    /** [toIndex] is the item's place once moved. */
+    fun moveQueueItem(id: Int, toIndex: Int) = session.moveQueueEntry(id, toIndex)
+
+    fun removeQueueItem(id: Int) = session.removeQueueEntries(setOf(id))
+
+    fun clearUpcoming() = session.clearUpcoming()
+
+    /** Fetches more of a paged album or playlist. Does nothing when there is no more. */
+    fun loadMoreQueue() {
+        session.queues.lastOrNull()?.let { session.requestQueueLoadMore(it.id) }
     }
 
     // endregion

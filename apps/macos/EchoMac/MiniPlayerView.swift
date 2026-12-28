@@ -34,12 +34,17 @@ struct MiniPlayerView: View {
                 RepeatButton(isCompact: true)
             }
             nowPlaying
-            VolumeButton()
+            HStack(spacing: 6) {
+                PanelButton(kind: .lyrics)
+                PanelButton(kind: .queue)
+                VolumeButton()
+            }
         }
         .padding(.leading, 10)
         .padding(.trailing, 12)
         .frame(height: Self.height)
-        .clearGlass(in: .capsule)
+        .darkGlass(in: .capsule)
+        .environment(\.colorScheme, .dark)
         // Stops clicks between the controls from reaching the page behind the glass.
         .background { Button("") {}.buttonStyle(ClickShield()).focusable(false).accessibilityHidden(true) }
         .accessibilityElement(children: .contain)

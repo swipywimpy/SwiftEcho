@@ -31,6 +31,15 @@ data class EchoTimeline(
     val durationMs: Double,
 )
 
+data class EchoQueueItem(
+    val id: Int,
+    val title: String,
+    val artist: String,
+    val duration: String?,
+    val artworkUri: String?,
+    val artworkHeaders: Map<String, String>,
+)
+
 data class EchoPlaybackError(
     val id: Long,
     val header: String,

@@ -23,6 +23,10 @@ final class PlayerModel {
     private(set) var isShuffled = false
     private(set) var repeatMode = EchoRepeatMode.off
     private(set) var volume = 1.0
+    private(set) var entryId: Int32 = -1
+    private(set) var queue: [EchoQueueItem] = []
+    /// Nil until lyrics are first shown.
+    private(set) var lyrics: EchoLyricsState?
     private(set) var positionMs = 0.0
     private(set) var durationMs = 0.0
     private(set) var error: PlayerError?
@@ -40,6 +44,8 @@ final class PlayerModel {
 
     @ObservationIgnored private let engine: EchoMac
     @ObservationIgnored private var subscriptions: [EchoSubscription] = []
+    @ObservationIgnored private var lyricsSubscription: EchoSubscription?
+    @ObservationIgnored private var lyricsViewers = 0
     @ObservationIgnored private var artworkUri: String?
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
     @ObservationIgnored private(set) lazy var home = FeedModel(engine.home)
@@ -63,6 +69,9 @@ final class PlayerModel {
                     self?.positionMs = timeline.positionMs
                     self?.durationMs = timeline.durationMs
                 }
+            },
+            engine.observeQueue { [weak self] queue in
+                MainActor.assumeIsolated { self?.queue = queue }
             },
             engine.observeErrors { [weak self] errors in
                 MainActor.assumeIsolated {
@@ -119,18 +128,44 @@ final class PlayerModel {
     func openMedia(_ link: EchoMediaLink) -> MediaPageModel { MediaPageModel(engine.openMedia(link: link)) }
     func openFeed(_ link: EchoFeedLink) -> FeedModel { FeedModel(engine.openFeed(link: link)) }
 
+    func playQueueItem(_ item: EchoQueueItem) { engine.playQueueItem(id: item.id) }
+    func moveQueueItem(_ item: EchoQueueItem, to index: Int) { engine.moveQueueItem(id: item.id, toIndex: Int32(index)) }
+    func removeQueueItem(_ item: EchoQueueItem) { engine.removeQueueItem(id: item.id) }
+    func clearUpcoming() { engine.clearUpcoming() }
+    func loadMoreQueue() { engine.loadMoreQueue() }
+
+    /// Lyrics load only while something shows them. Moving between panels overlaps, hence the count.
+    func startLyrics() {
+        lyricsViewers += 1
+        guard lyricsSubscription == nil else { return }
+        lyricsSubscription = engine.lyrics.observe { [weak self] state in
+            MainActor.assumeIsolated { self?.lyrics = state }
+        }
+    }
+
+    func stopLyrics() {
+        lyricsViewers -= 1
+        guard lyricsViewers == 0 else { return }
+        lyricsSubscription?.cancel()
+        lyricsSubscription = nil
+    }
+
+    func selectLyrics(_ key: String) { engine.lyrics.select(key: key) }
+
     func dismissError() {
         guard let error else { return }
         engine.dismissError(id: error.id)
     }
 
     func shutdown(onFinished: @escaping () -> Void) {
+        lyricsSubscription?.cancel()
         subscriptions.forEach { $0.cancel() }
         subscriptions = []
         engine.shutdown(onFinished: onFinished)
     }
 
     private func apply(_ state: EchoPlayerState) {
+        entryId = state.entryId
         hasMedia = state.hasMedia
         title = state.title
         artist = state.artist

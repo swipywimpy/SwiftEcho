@@ -7,6 +7,27 @@ struct NowPlayingView: View {
     @Environment(NavigationModel.self) private var navigation
 
     var body: some View {
+        HStack(spacing: 24) {
+            controls.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let panel = navigation.panel {
+                SidePanel(kind: panel)
+                    // The accent colour can vanish against the artwork.
+                    .tint(.white)
+                    .frame(maxWidth: 520, maxHeight: .infinity)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.4), value: navigation.panel)
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { backdrop }
+        .environment(\.colorScheme, .dark)
+        .navigationTitle("Now Playing")
+        .hidesToolbarTitle()
+        .toolbarBackground(.hidden, for: .windowToolbar)
+    }
+
+    private var controls: some View {
         VStack(spacing: 22) {
             ArtworkView(image: player.artwork)
                 .frame(maxWidth: 440, maxHeight: 440)
@@ -28,15 +49,13 @@ struct NowPlayingView: View {
             .padding(.horizontal, 24)
             .frame(height: 76)
             .clearGlass(in: .capsule)
-            VolumeSlider().frame(maxWidth: 260)
+            HStack(spacing: 16) {
+                PanelButton(kind: .lyrics)
+                VolumeSlider()
+                PanelButton(kind: .queue)
+            }
+            .frame(maxWidth: 340)
         }
-        .padding(28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { backdrop }
-        .environment(\.colorScheme, .dark)
-        .navigationTitle("Now Playing")
-        .hidesToolbarTitle()
-        .toolbarBackground(.hidden, for: .windowToolbar)
     }
 
     @ViewBuilder private func link(_ title: String, to page: EchoMediaLink?) -> some View {

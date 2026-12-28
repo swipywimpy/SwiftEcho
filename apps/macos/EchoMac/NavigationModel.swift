@@ -39,6 +39,8 @@ final class NavigationModel {
 
     private(set) var route: MainRoute
     private var paths: [MainRoute: [Destination]] = [:]
+    /// Shows beside the full player, or floats over the pages.
+    private(set) var panel: PanelKind?
 
     @ObservationIgnored private let player: PlayerModel
     @ObservationIgnored private var feeds: [EchoFeedLink: FeedModel] = [:]
@@ -78,6 +80,8 @@ final class NavigationModel {
             }
         }
     }
+
+    func toggle(_ kind: PanelKind) { panel = panel == kind ? nil : kind }
 
     var canRefresh: Bool { path.last != .player }
 

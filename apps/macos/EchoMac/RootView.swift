@@ -7,18 +7,22 @@ struct RootView: View {
     /// Where the pages are, so the floating player can centre itself over them.
     @State private var detailFrame = CGRect.zero
     @FocusState private var isSidebarFocused: Bool
+    @Environment(\.controlActiveState) private var windowState
+    @State private var columns = NavigationSplitViewVisibility.automatic
+    /// What to go back to after the full player, which has the window to itself.
+    @State private var columnsBeforePlayer = NavigationSplitViewVisibility.automatic
 
     var body: some View {
         @Bindable var player = player
         @Bindable var navigation = navigation
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(selection: $navigation.selection) {
                 ForEach(MainRoute.allCases) { route in
                     Label {
                         Text(route.title)
                     } icon: {
                         // The focused row is filled with the tint, which would hide the icon.
-                        let isFilled = isSidebarFocused && navigation.selection == route
+                        let isFilled = isSidebarFocused && windowState == .key && navigation.selection == route
                         Image(systemName: route.symbol)
                             .foregroundStyle(isFilled ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
                     }
@@ -27,6 +31,7 @@ struct RootView: View {
             .focused($isSidebarFocused)
             .safeAreaInset(edge: .bottom) { SourcePicker() }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
+            .toolbar(removing: navigation.showsPlayer ? .sidebarToggle : nil)
         } detail: {
             DetailView()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("window")) } action: { detailFrame = $0 }
@@ -44,7 +49,21 @@ struct RootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .overlay(alignment: .trailing) {
+            if let panel = navigation.panel, player.hasMedia, !navigation.showsPlayer {
+                FloatingPanel(kind: panel)
+                    .padding(.trailing, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, MiniPlayerView.height + 31)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.35), value: navigation.panel)
         .animation(.smooth(duration: 0.35), value: navigation.showsPlayer)
+        .onChange(of: navigation.showsPlayer, initial: true) { _, showsPlayer in
+            if showsPlayer { columnsBeforePlayer = columns }
+            withAnimation { columns = showsPlayer ? .detailOnly : columnsBeforePlayer }
+        }
         .animation(.smooth(duration: 0.35), value: player.hasMedia)
         .onChange(of: player.selectedSource) { navigation.closeOpenedPages() }
         .frame(minWidth: 760, minHeight: 500)

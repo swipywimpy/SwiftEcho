@@ -16,6 +16,20 @@ extension View {
     /// The see-through kind, for controls over artwork. The dimming keeps them readable.
     func clearGlass(in shape: some Shape) -> some View { modifier(ClearGlass(shape: shape)) }
 
+    /// Blurred and darkened, so text on it stays readable over any artwork. Always dark.
+    @ViewBuilder
+    func darkGlass(in shape: some Shape) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular.tint(.black.opacity(0.35)).interactive(), in: shape)
+                // Glass brightens itself over light artwork, tint or not. Darkness behind it holds.
+                .background(.black.opacity(0.55), in: shape)
+        } else {
+            background { shape.fill(.ultraThinMaterial).overlay { shape.fill(.black.opacity(0.4)) } }
+                .overlay { shape.stroke(.white.opacity(0.12), lineWidth: 0.5) }
+                .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        }
+    }
+
     @ViewBuilder
     func glassButton(isProminent: Bool = false) -> some View {
         if #available(macOS 26, *) {

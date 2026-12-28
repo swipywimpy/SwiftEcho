@@ -104,6 +104,12 @@ struct PlayerCommands: Commands {
             Button("Decrease Volume") { player.setVolume(player.volume - 0.1) }
                 .keyboardShortcut(.downArrow)
             Divider()
+            Button(navigation.panel == .lyrics ? "Hide Lyrics" : "Show Lyrics") { navigation.toggle(.lyrics) }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(!player.hasMedia)
+            Button(navigation.panel == .queue ? "Hide Queue" : "Show Queue") { navigation.toggle(.queue) }
+                .keyboardShortcut("u", modifiers: [.command, .option])
+                .disabled(!player.hasMedia)
             Button(navigation.showsPlayer ? "Hide Full Player" : "Show Full Player") {
                 navigation.showsPlayer.toggle()
             }

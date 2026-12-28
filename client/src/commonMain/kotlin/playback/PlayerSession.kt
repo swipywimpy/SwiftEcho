@@ -733,6 +733,33 @@ class PlayerSession(
         engine.queueChanged()
     }
 
+    /** Removes single entries. The current one stays, since playback depends on it. */
+    fun removeQueueEntries(ids: Set<Int>) {
+        val removed = ids - currentEntryId
+        if (closed || playbackOrder.none { it in removed }) return
+        queues = queues.mapNotNull { queue -> queue.without(removed) }
+        removed.forEach(timelines::remove)
+        engine.queueChanged()
+    }
+
+    /** Removes everything after the current entry. */
+    fun clearUpcoming() {
+        val current = queueFor(currentEntryId) ?: return
+        if (closed) return
+        val removed = playbackOrder.drop(indexOfEntry(currentEntryId) + 1).toSet()
+        queues = queues.mapNotNull { queue ->
+            // A new ID detaches the queue from its source, which would otherwise keep adding pages.
+            queue.without(removed)?.let { if (it.id == current.id) it.copy(id = "${it.id}-cleared") else it }
+        }
+        removed.forEach(timelines::remove)
+        engine.queueChanged()
+    }
+
+    private fun PlayerQueue.without(ids: Set<Int>): PlayerQueue? {
+        val kept = entries.filterNot { it.id in ids }
+        return if (kept.isEmpty()) null else copy(entries = kept, unshuffledOrder = unshuffledOrder.filterNot { it in ids })
+    }
+
     fun selectEntry(id: Int, automatic: Boolean = false) {
         if (entry(id) == null || closed) return
         if (currentEntryId == id && !engine.failed) return
