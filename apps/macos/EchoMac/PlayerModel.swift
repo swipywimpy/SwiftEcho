@@ -29,6 +29,8 @@ final class PlayerModel {
     private(set) var lyrics: EchoLyricsState?
     private(set) var positionMs = 0.0
     private(set) var durationMs = 0.0
+    private(set) var sourceTitle: String?
+    @ObservationIgnored private var positionDate = Date.now
     private(set) var error: PlayerError?
     var isChoosingFiles = false
     var isChoosingFolder = false
@@ -67,6 +69,7 @@ final class PlayerModel {
             engine.observeTimeline { [weak self] timeline in
                 MainActor.assumeIsolated {
                     self?.positionMs = timeline.positionMs
+                    self?.positionDate = .now
                     self?.durationMs = timeline.durationMs
                 }
             },
@@ -128,6 +131,12 @@ final class PlayerModel {
     func openMedia(_ link: EchoMediaLink) -> MediaPageModel { MediaPageModel(engine.openMedia(link: link)) }
     func openFeed(_ link: EchoFeedLink) -> FeedModel { FeedModel(engine.openFeed(link: link)) }
 
+    /// The position between the engine's updates, for smooth animation.
+    func position(at date: Date) -> Double {
+        guard isPlaying, !isLoading else { return positionMs }
+        return positionMs + min(max(date.timeIntervalSince(positionDate), 0), 1.5) * 1000
+    }
+
     func playQueueItem(_ item: EchoQueueItem) { engine.playQueueItem(id: item.id) }
     func moveQueueItem(_ item: EchoQueueItem, to index: Int) { engine.moveQueueItem(id: item.id, toIndex: Int32(index)) }
     func removeQueueItem(_ item: EchoQueueItem) { engine.removeQueueItem(id: item.id) }
@@ -166,6 +175,7 @@ final class PlayerModel {
 
     private func apply(_ state: EchoPlayerState) {
         entryId = state.entryId
+        sourceTitle = state.sourceTitle
         hasMedia = state.hasMedia
         title = state.title
         artist = state.artist

@@ -16,13 +16,13 @@ extension View {
     /// The see-through kind, for controls over artwork. The dimming keeps them readable.
     func clearGlass(in shape: some Shape) -> some View { modifier(ClearGlass(shape: shape)) }
 
-    /// Blurred and darkened, so text on it stays readable over any artwork. Always dark.
+    /// Blurred and a little darkened, so white text stays readable over any artwork.
     @ViewBuilder
     func darkGlass(in shape: some Shape) -> some View {
         if #available(macOS 26, *) {
-            glassEffect(.regular.tint(.black.opacity(0.35)).interactive(), in: shape)
-                // Glass brightens itself over light artwork, tint or not. Darkness behind it holds.
-                .background(.black.opacity(0.55), in: shape)
+            glassEffect(.regular.interactive(), in: shape)
+                // Glass brightens itself over light artwork, so this holds it to a readable grey.
+                .background(.black.opacity(0.32), in: shape)
         } else {
             background { shape.fill(.ultraThinMaterial).overlay { shape.fill(.black.opacity(0.4)) } }
                 .overlay { shape.stroke(.white.opacity(0.12), lineWidth: 0.5) }
@@ -62,6 +62,17 @@ extension View {
                 Color.black
             }
             .ignoresSafeArea()
+        }
+    }
+
+    /// For panels, whose content has no toolbar to scroll under.
+    func fadesEdges(top: Double, bottom: Double) -> some View {
+        mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: top)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: bottom)
+            }
         }
     }
 

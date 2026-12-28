@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-data class EchoLyricWord(val text: String, val startMs: Double)
+data class EchoLyricWord(val text: String, val startMs: Double, val endMs: Double)
 
 data class EchoLyricLine(
     /** Zero throughout when the lyrics are not timed. */
@@ -131,7 +131,7 @@ private fun Lyrics.toLines(): List<EchoLyricLine> = when (this) {
         EchoLyricLine(
             startMs = line.startMs.toDouble(),
             text = line.tokens.joined(),
-            words = line.tokens.map { EchoLyricWord(it.text + it.trailingSpace, it.startMs.toDouble()) },
+            words = line.tokens.map { EchoLyricWord(it.text + it.trailingSpace, it.startMs.toDouble(), it.endMs.toDouble()) },
             backgroundVocals = line.backgroundVocals.joined().ifBlank { null },
             translation = line.translations.firstOrNull()?.text,
             isTrailing = line.position == LyricsPosition.End,

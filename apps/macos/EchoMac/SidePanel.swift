@@ -55,18 +55,3 @@ struct PanelButton: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
-
-struct PanelHeader<Actions: View>: View {
-    let title: LocalizedStringKey
-    @ViewBuilder let actions: Actions
-
-    var body: some View {
-        HStack {
-            Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-            Spacer()
-            actions
-        }
-        .padding(.horizontal, 18)
-        .frame(height: 50)
-    }
-}

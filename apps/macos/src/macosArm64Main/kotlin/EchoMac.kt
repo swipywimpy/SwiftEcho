@@ -15,7 +15,6 @@ import dev.brahmkshatriya.echo.app.playback.isPlayableAudioFile
 import dev.brahmkshatriya.echo.app.playback.playLocalAudioFiles
 import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
 import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
-import dev.brahmkshatriya.echo.app.ui.feed.formatDurationMs
 import dev.brahmkshatriya.echo.app.ui.main.HomeViewModel
 import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
 import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
@@ -122,6 +121,7 @@ class EchoMac(resourceRoot: String, dataName: String) {
             artistLinks = extensionId?.let { id ->
                 media.sourceTrack?.artists.orEmpty().mapNotNull { mediaLink(id, it) }
             }.orEmpty(),
+            sourceTitle = session.sourceFor(session.currentEntryId)?.title?.takeIf { it.isNotBlank() },
             isPlaying = session.isPlaying,
             isLoading = session.isLoading,
             canGoNext = session.nextEntryId() != null,
@@ -157,13 +157,19 @@ class EchoMac(resourceRoot: String, dataName: String) {
             {
                 session.entries.map { entry ->
                     val media = entry.media
+                    val track = media.sourceTrack
+                    val extensionId = media.extensionId?.takeIf { runtime.extensions.get(it) != null }
                     EchoQueueItem(
                         id = entry.id,
                         title = media.title,
                         artist = media.artist,
-                        duration = formatDurationMs(media.durationMs),
+                        album = media.album,
                         artworkUri = media.artworkUri,
-                        artworkHeaders = media.sourceTrack?.cover.displayHeaders(),
+                        artworkHeaders = track?.cover.displayHeaders(),
+                        albumLink = extensionId?.let { id -> track?.album?.let { mediaLink(id, it) } },
+                        artistLinks = extensionId?.let { id ->
+                            track?.artists.orEmpty().mapNotNull { mediaLink(id, it) }
+                        }.orEmpty(),
                     )
                 }
             },

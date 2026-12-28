@@ -13,6 +13,8 @@ data class EchoPlayerState(
     val trackKey: String?,
     val albumLink: EchoMediaLink?,
     val artistLinks: List<EchoMediaLink>,
+    /** What the queue was started from, like an album or a playlist. */
+    val sourceTitle: String?,
     val isPlaying: Boolean,
     val isLoading: Boolean,
     val canGoNext: Boolean,
@@ -35,9 +37,11 @@ data class EchoQueueItem(
     val id: Int,
     val title: String,
     val artist: String,
-    val duration: String?,
+    val album: String,
     val artworkUri: String?,
     val artworkHeaders: Map<String, String>,
+    val albumLink: EchoMediaLink?,
+    val artistLinks: List<EchoMediaLink>,
 )
 
 data class EchoPlaybackError(
