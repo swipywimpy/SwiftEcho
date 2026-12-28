@@ -1,7 +1,8 @@
 import EchoKit
 import SwiftUI
 
-private let sideMargin = 20.0
+/// Distance between a page's content and its edges.
+let pageMargin = 28.0
 
 struct FeedRowView: View {
     @Environment(NavigationModel.self) private var navigation
@@ -12,28 +13,36 @@ struct FeedRowView: View {
         if !row.title.isEmpty { header }
         switch row.kind {
         case .tracks: tracks
-        case .categories: cards(minWidth: 150, maxWidth: 220) { CategoryTile(card: $0) }
-        case .shelf: cards(minWidth: 140, maxWidth: 190) { MediaCardView(feed: feed, card: $0) }
+        case .categories: cards(minWidth: 190, maxWidth: 280) { CategoryTile(card: $0) }
+        case .shelf: cards(minWidth: 150, maxWidth: 210) { MediaCardView(feed: feed, card: $0) }
         default: EmptyView()
         }
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.title).font(.title2.weight(.semibold))
-                if let subtitle = row.subtitle {
-                    Text(subtitle).foregroundStyle(.secondary)
-                }
-            }
-            .accessibilityAddTraits(.isHeader)
-            Spacer()
+        VStack(alignment: .leading, spacing: 2) {
             if let more = row.more {
-                Button("See All") { navigation.open(more) }.buttonStyle(.link)
+                Button { navigation.open(more) } label: {
+                    HStack(spacing: 5) {
+                        Text(row.title)
+                        Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.secondary)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .font(.title2.bold())
+                .help("See All")
+                .accessibilityLabel("\(row.title), See All")
+            } else {
+                Text(row.title).font(.title2.bold())
+            }
+            if let subtitle = row.subtitle {
+                Text(subtitle).foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, sideMargin)
-        .padding(.top, 16)
+        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, pageMargin)
+        .padding(.top, 20)
         .padding(.bottom, 10)
     }
 
@@ -45,39 +54,99 @@ struct FeedRowView: View {
     ) -> some View {
         if row.isGrid {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: 16, alignment: .top)],
+                columns: [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: 20, alignment: .top)],
                 alignment: .leading,
-                spacing: 16
+                spacing: 22
             ) {
                 ForEach(row.cards, id: \.id) { card($0) }
             }
-            .padding(.horizontal, sideMargin)
-            .padding(.bottom, 16)
+            .padding(.horizontal, pageMargin)
+            .padding(.bottom, 12)
         } else {
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 16) {
-                    ForEach(row.cards, id: \.id) { card($0).frame(width: minWidth + 10) }
-                }
-                .padding(.horizontal, sideMargin)
-                .padding(.bottom, 16)
-            }
+            Shelf(cards: row.cards, itemWidth: minWidth + 20, spacing: 20, card: card)
         }
     }
 
     /// Track lists scroll sideways in columns of four, unless the extension asks for a plain list.
     @ViewBuilder private var tracks: some View {
         if row.isGrid || row.cards.count <= 4 {
-            ForEach(row.cards, id: \.id) { TrackRowView(feed: feed, card: $0) }
-                .padding(.horizontal, sideMargin - 8)
+            // A page of tracks stays one list. A titled section fills wide windows with columns.
+            LazyVGrid(
+                columns: [row.title.isEmpty ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 330), spacing: 12)],
+                spacing: 0
+            ) {
+                ForEach(row.cards, id: \.id) { TrackRowView(feed: feed, card: $0) }
+            }
+            .padding(.horizontal, pageMargin - 8)
         } else {
-            ScrollView(.horizontal) {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(TrackRowView.height), spacing: 0), count: 4)) {
-                    ForEach(row.cards, id: \.id) { TrackRowView(feed: feed, card: $0).frame(width: 320) }
+            Shelf(cards: row.cards, itemWidth: 330, spacing: 12, lines: 4) { TrackRowView(feed: feed, card: $0) }
+        }
+    }
+}
+
+/// A row that scrolls sideways, with arrows on hover so a plain mouse can page through it.
+private struct Shelf<Card: View>: View {
+    let cards: [EchoMediaCard]
+    let itemWidth: Double
+    let spacing: Double
+    var lines = 1
+    @ViewBuilder let card: (EchoMediaCard) -> Card
+
+    @State private var isHovered = false
+    @State private var width = 0.0
+    /// The column at the leading edge.
+    @State private var column: Int?
+
+    private var columns: [[EchoMediaCard]] {
+        stride(from: 0, to: cards.count, by: lines).map { Array(cards[$0..<min($0 + lines, cards.count)]) }
+    }
+
+    var body: some View {
+        let columns = columns
+        let visible = max(1, Int((width - pageMargin * 2 + spacing) / (itemWidth + spacing)))
+        let last = max(0, columns.count - visible)
+        let current = min(column ?? 0, last)
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: spacing) {
+                ForEach(columns.indices, id: \.self) { index in
+                    VStack(spacing: 0) {
+                        ForEach(columns[index], id: \.id) { card($0) }
+                    }
+                    .frame(width: itemWidth)
                 }
-                .padding(.horizontal, sideMargin - 8)
-                .padding(.bottom, 16)
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, pageMargin, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $column, anchor: .leading)
+        .scrollIndicators(.never)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        .overlay(alignment: .leading) {
+            if isHovered, current > 0 {
+                arrow("Scroll Back", "chevron.left") { column = max(0, current - visible) }
             }
         }
+        .overlay(alignment: .trailing) {
+            if isHovered, current < last {
+                arrow("Scroll Forward", "chevron.right") { column = min(last, current + visible) }
+            }
+        }
+        .onHover { isHovered = $0 }
+        .padding(.bottom, 12)
+    }
+
+    private func arrow(_ title: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button { withAnimation(.smooth, action) } label: {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .fontWeight(.semibold)
+                .frame(width: 30, height: 44)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glass(in: .capsule, isInteractive: true)
+        .padding(.horizontal, 6)
     }
 }
 
@@ -112,7 +181,7 @@ private struct TrackRowView: View {
             }
             .padding(.horizontal, 8)
             .frame(height: Self.height)
-            .background(isHovered ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
+            .background(isHovered ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -131,15 +200,24 @@ private struct MediaCardView: View {
 
     private var isCurrent: Bool { card.trackKey != nil && card.trackKey == player.trackKey }
     private var isArtist: Bool { card.kind == .artist }
+    private var shape: AnyShape { isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 10)) }
 
     var body: some View {
         Button { feed.play(card) } label: {
             VStack(alignment: isArtist ? .center : .leading, spacing: 2) {
                 ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.symbol, maxPixels: 400)
-                    .overlay { if isHovered || isCurrent { PlayBadge(isCurrent: isCurrent, isHovered: isHovered) } }
                     .aspectRatio(1, contentMode: .fit)
-                    .clipShape(isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8)))
-                    .padding(.bottom, 4)
+                    .clipShape(shape)
+                    .overlay { shape.stroke(.primary.opacity(0.1), lineWidth: 0.5) }
+                    .overlay(alignment: isArtist ? .center : .bottomLeading) {
+                        if isHovered || isCurrent {
+                            Image(systemName: isCurrent && !isHovered ? "speaker.wave.2.fill" : "play.fill")
+                                .frame(width: 34, height: 34)
+                                .glass(in: .circle)
+                                .padding(8)
+                        }
+                    }
+                    .padding(.bottom, 5)
                 Text(card.title)
                     .fontWeight(.medium)
                     .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
@@ -188,17 +266,17 @@ private struct CategoryTile: View {
                     }
                 }
                 .multilineTextAlignment(.leading)
-                .padding(10)
+                .padding(14)
                 Spacer(minLength: 0)
                 if card.artworkUri != nil {
                     ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.symbol, maxPixels: 160)
-                        .frame(width: 64)
+                        .frame(width: 76)
                 }
             }
-            .frame(height: 64)
+            .frame(height: 76)
             .foregroundStyle(color == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.white))
             .background(color.map(AnyShapeStyle.init) ?? AnyShapeStyle(.quaternary))
-            .clipShape(.rect(cornerRadius: 8))
+            .clipShape(.rect(cornerRadius: 12))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

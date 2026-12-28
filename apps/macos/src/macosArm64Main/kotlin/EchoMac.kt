@@ -10,6 +10,7 @@ import dev.brahmkshatriya.echo.app.extensions.ExtensionLoadState
 import dev.brahmkshatriya.echo.app.extensions.ManagedExtension
 import dev.brahmkshatriya.echo.app.platform.createPlaybackComponent
 import dev.brahmkshatriya.echo.app.playback.QueueMainTab
+import dev.brahmkshatriya.echo.app.playback.RepeatMode
 import dev.brahmkshatriya.echo.app.playback.isPlayableAudioFile
 import dev.brahmkshatriya.echo.app.playback.playLocalAudioFiles
 import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
@@ -117,6 +118,13 @@ class EchoMac(resourceRoot: String, dataName: String) {
             isLoading = session.isLoading,
             canGoNext = session.nextEntryId() != null,
             canGoPrevious = media != null,
+            isShuffled = session.shuffleEnabled,
+            repeatMode = when (session.repeatMode) {
+                RepeatMode.Off -> EchoRepeatMode.Off
+                RepeatMode.All -> EchoRepeatMode.All
+                RepeatMode.One -> EchoRepeatMode.One
+            },
+            volume = session.volume.floatValue,
         )
     }
 
@@ -243,6 +251,15 @@ class EchoMac(resourceRoot: String, dataName: String) {
     fun previous() = session.previous()
 
     fun seekTo(positionMs: Double) = session.seekTo(positionMs.toFloat())
+
+    fun toggleShuffle() = session.setShuffle(!session.shuffleEnabled)
+
+    /** Off, then all, then one. */
+    fun cycleRepeatMode() {
+        session.repeatMode = session.repeatMode.next()
+    }
+
+    fun setVolume(volume: Float) = session.setVolume(volume.coerceIn(0f, 1f))
 
     fun dismissError(id: Long) = session.dismissError(id)
 

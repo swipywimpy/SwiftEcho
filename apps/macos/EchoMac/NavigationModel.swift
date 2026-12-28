@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The same destinations as the engine's `MainRoute`.
 enum MainRoute: String, CaseIterable, Identifiable {
-    case home, search, library
+    case search, home, library
 
     var id: Self { self }
 
@@ -20,7 +20,7 @@ enum MainRoute: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house"
         case .search: "magnifyingglass"
-        case .library: "bookmark"
+        case .library: "music.note.square.stack"
         }
     }
 }

@@ -15,7 +15,13 @@ data class EchoPlayerState(
     val isLoading: Boolean,
     val canGoNext: Boolean,
     val canGoPrevious: Boolean,
+    val isShuffled: Boolean,
+    val repeatMode: EchoRepeatMode,
+    /** From 0 to 1. */
+    val volume: Float,
 )
+
+enum class EchoRepeatMode { Off, All, One }
 
 data class EchoTimeline(
     val entryId: Int,

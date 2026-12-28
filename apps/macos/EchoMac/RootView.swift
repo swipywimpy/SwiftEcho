@@ -11,14 +11,19 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: $navigation.selection) {
                 ForEach(MainRoute.allCases) { route in
-                    Label(route.title, systemImage: route.symbol)
+                    Label {
+                        Text(route.title)
+                    } icon: {
+                        Image(systemName: route.symbol).foregroundStyle(.tint)
+                    }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 190, max: 280)
+            .safeAreaInset(edge: .bottom) { SourcePicker() }
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
         } detail: {
             DetailView()
         }
-        .frame(minWidth: 700, minHeight: 480)
+        .frame(minWidth: 760, minHeight: 500)
         .dropDestination(for: URL.self) { urls, _ in
             player.open(urls)
             return !urls.isEmpty
@@ -45,6 +50,34 @@ struct RootView: View {
     }
 }
 
+/// Sits at the foot of the sidebar, where Music keeps the account.
+private struct SourcePicker: View {
+    @Environment(PlayerModel.self) private var player
+
+    var body: some View {
+        if player.sources.count > 1 {
+            @Bindable var player = player
+            Menu {
+                Picker("Extension", selection: $player.selectedSource) {
+                    ForEach(player.sources, id: \.id) { Text($0.name).tag($0.id) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Label(
+                    player.sources.first(where: \.isSelected)?.name ?? "Extension",
+                    systemImage: "puzzlepiece.extension.fill"
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .help("Choose which extension to browse")
+        }
+    }
+}
+
 private struct DetailView: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
@@ -60,7 +93,7 @@ private struct DetailView: View {
                     case .feed(let link):
                         FeedView(feed: navigation.feed(for: link), title: link.title).miniPlayerBar()
                     case .player:
-                        NowPlayingView().navigationTitle("Now Playing")
+                        NowPlayingView()
                     }
                 }
         }
@@ -79,9 +112,9 @@ private struct RouteView: View {
     var body: some View {
         switch route {
         case .home:
-            FeedView(feed: player.home, title: "Home", showsSources: true)
+            FeedView(feed: player.home, title: "Home", isMainScreen: true)
         case .library:
-            FeedView(feed: player.library, title: "Library", showsSources: true)
+            FeedView(feed: player.library, title: "Library", isMainScreen: true)
         case .search:
             ContentUnavailableView(
                 "Search",

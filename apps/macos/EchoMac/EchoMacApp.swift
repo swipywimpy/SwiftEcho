@@ -11,7 +11,7 @@ struct EchoMacApp: App {
                 .environment(delegate.player)
                 .environment(delegate.navigation)
         }
-        .defaultSize(width: 960, height: 640)
+        .defaultSize(width: 1180, height: 760)
         .commands { PlayerCommands(player: delegate.player, navigation: delegate.navigation) }
     }
 }
@@ -26,12 +26,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         player.open(urls)
     }
 
-    /// Menu shortcuts run before text fields see a key, so give Space and ⌘← / ⌘→ back while typing.
+    /// Menu shortcuts run before text fields see a key, so give Space and ⌘ with an arrow back while typing.
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
             let isPlaybackKey = switch event.specialKey {
-            case .leftArrow, .rightArrow: modifiers == .command
+            case .leftArrow, .rightArrow, .upArrow, .downArrow: modifiers == .command
             default: modifiers.isEmpty && event.charactersIgnoringModifiers == " "
             }
             guard isPlaybackKey, let text = event.window?.firstResponder as? NSTextView else { return event }
@@ -89,6 +89,16 @@ struct PlayerCommands: Commands {
             Button("Previous") { player.previous() }
                 .keyboardShortcut(.leftArrow)
                 .disabled(!player.canGoPrevious)
+            Divider()
+            Toggle("Shuffle", isOn: Binding(get: { player.isShuffled }, set: { _ in player.toggleShuffle() }))
+                .disabled(!player.hasMedia)
+            Button("Change Repeat Mode") { player.cycleRepeatMode() }
+                .disabled(!player.hasMedia)
+            Divider()
+            Button("Increase Volume") { player.setVolume(player.volume + 0.1) }
+                .keyboardShortcut(.upArrow)
+            Button("Decrease Volume") { player.setVolume(player.volume - 0.1) }
+                .keyboardShortcut(.downArrow)
             Divider()
             Button(navigation.showsPlayer ? "Hide Full Player" : "Show Full Player") {
                 navigation.showsPlayer.toggle()

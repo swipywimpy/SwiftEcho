@@ -3,59 +3,103 @@ import SwiftUI
 
 /// Home, Library and the pages opened from them.
 struct FeedView: View {
+    @Environment(PlayerModel.self) private var player
     let feed: FeedModel
     let title: String
-    /// Main screens can switch between extensions. Opened pages belong to one.
-    var showsSources = false
-    @Environment(PlayerModel.self) private var player
+    /// Home and Library, as opposed to a page opened from them.
+    var isMainScreen = false
 
     private var showsLocalLibrary: Bool {
-        showsSources && player.sources.contains { $0.isSelected && $0.isLocalLibrary }
+        isMainScreen && player.sources.contains { $0.isSelected && $0.isLocalLibrary }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let state = feed.state, state.tabs.count > 1 {
-                TabStrip(feed: feed, state: state)
-                Divider()
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header
+                if let state = feed.state {
+                    if hasContent(state) {
+                        FeedRows(feed: feed, state: state)
+                    } else {
+                        // Leaves room for the header, so messages sit near the middle of the window.
+                        message(state)
+                            .frame(maxWidth: .infinity)
+                            .containerRelativeFrame(.vertical) { height, _ in height * 0.6 }
+                    }
+                }
             }
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.bottom, 24)
         }
+        .id(feed.state?.selectedTabId)
         .navigationTitle(title)
+        .hidesToolbarTitle()
+        .softTopEdge()
         .toolbar {
-            if showsSources { SourcePicker() }
-            ToolbarItem {
-                Button("Refresh", systemImage: "arrow.clockwise") { feed.refresh() }
-                    .help("Refresh")
-                    .disabled(feed.state?.isRefreshing ?? true)
+            // Without a title, nothing else pushes the filter to the trailing edge.
+            if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
+            ToolbarItem(placement: .primaryAction) {
+                if let state = feed.state, state.canFilter {
+                    TextField(
+                        "Filter",
+                        text: Binding(get: { state.filterText }, set: { feed.setFilterText($0) }),
+                        prompt: Text("Filter")
+                    )
+                    .onSubmit { feed.submitFilter() }
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 10)
+                    .frame(width: 180)
+                }
             }
         }
     }
 
-    @ViewBuilder private var content: some View {
-        if let state = feed.state {
-            if state.rows.isEmpty, state.errorTitle == nil, showsLocalLibrary, let folders = player.musicFolders,
-               !folders.hasFolders || folders.isScanning {
-                MusicFolderPrompt(folders: folders)
-            } else if !state.rows.isEmpty || state.canFilter {
-                FeedList(feed: feed, state: state)
-            } else if let error = state.errorTitle {
-                ContentUnavailableView {
-                    Label("Couldn’t Load \(title)", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Try Again") { feed.retry() }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                Text(title)
+                    .font(.system(size: 34, weight: .bold))
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let state = feed.state, state.canPlayAll {
+                    Button("Play", systemImage: "play.fill") { feed.playAll(shuffle: false) }
+                        .glassButton(isProminent: true)
+                    Button("Shuffle", systemImage: "shuffle") { feed.playAll(shuffle: true) }
+                        .glassButton()
                 }
-            } else if let emptyTitle = state.emptyTitle {
-                ContentUnavailableView(
-                    emptyTitle,
-                    systemImage: "music.note.list",
-                    description: state.emptyMessage.map(Text.init)
-                )
-            } else {
-                ProgressView()
             }
+            .controlSize(.large)
+            .padding(.horizontal, pageMargin)
+            if let state = feed.state, state.tabs.count > 1 {
+                TabStrip(feed: feed, state: state)
+            }
+        }
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
+    private func hasContent(_ state: EchoFeedState) -> Bool {
+        !state.rows.isEmpty || (state.canFilter && state.errorTitle == nil)
+    }
+
+    @ViewBuilder private func message(_ state: EchoFeedState) -> some View {
+        if state.errorTitle == nil, showsLocalLibrary, let folders = player.musicFolders,
+           !folders.hasFolders || folders.isScanning {
+            MusicFolderPrompt(folders: folders)
+        } else if let error = state.errorTitle {
+            ContentUnavailableView {
+                Label("Couldn’t Load \(title)", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("Try Again") { feed.retry() }.glassButton()
+            }
+        } else if let emptyTitle = state.emptyTitle {
+            ContentUnavailableView(
+                emptyTitle,
+                systemImage: "music.note.list",
+                description: state.emptyMessage.map(Text.init)
+            )
         } else {
             ProgressView()
         }
@@ -84,23 +128,7 @@ private struct MusicFolderPrompt: View {
             } description: {
                 Text("Choose a folder and Echo will add the music inside it.")
             } actions: {
-                Button("Add Music Folder…") { player.isChoosingFolder = true }
-            }
-        }
-    }
-}
-
-private struct SourcePicker: ToolbarContent {
-    @Environment(PlayerModel.self) private var player
-
-    var body: some ToolbarContent {
-        @Bindable var player = player
-        ToolbarItem {
-            if player.sources.count > 1 {
-                Picker("Extension", selection: $player.selectedSource) {
-                    ForEach(player.sources, id: \.id) { Text($0.name).tag($0.id) }
-                }
-                .help("Choose which extension to browse")
+                Button("Add Music Folder…") { player.isChoosingFolder = true }.glassButton(isProminent: true)
             }
         }
     }
@@ -111,42 +139,39 @@ private struct TabStrip: View {
     let state: EchoFeedState
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(state.tabs, id: \.id) { tab in
-                    let isSelected = tab.id == state.selectedTabId
-                    Button(tab.title) { feed.selectTab(tab.id) }
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(state.tabs, id: \.id) { tab in
+                        let isSelected = tab.id == state.selectedTabId
+                        Button { feed.selectTab(tab.id) } label: {
+                            Text(tab.title)
+                                .fontWeight(.medium)
+                                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                                .background(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .capsule)
+                                .contentShape(.capsule)
+                        }
                         .buttonStyle(.plain)
-                        .fontWeight(isSelected ? .semibold : .regular)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(isSelected ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.quinary), in: .capsule)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
                 }
+                .padding(.horizontal, pageMargin)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
+            .scrollIndicators(.never)
+            .onAppear { if let id = state.selectedTabId { reader.scrollTo(id) } }
         }
-        .scrollIndicators(.never)
     }
 }
 
-private struct FeedList: View {
+private struct FeedRows: View {
     let feed: FeedModel
     let state: EchoFeedState
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if state.canPlayAll || state.canFilter {
-                    FeedControls(feed: feed, state: state)
-                }
-                ForEach(state.rows, id: \.id) { FeedRowView(feed: feed, row: $0) }
-                footer
-            }
-            .padding(.vertical, 16)
-        }
-        .id(state.selectedTabId)
+        ForEach(state.rows, id: \.id) { FeedRowView(feed: feed, row: $0) }
+        footer
     }
 
     @ViewBuilder private var footer: some View {
@@ -175,29 +200,5 @@ private struct FeedList: View {
                 .frame(maxWidth: .infinity)
                 .padding(40)
         }
-    }
-}
-
-private struct FeedControls: View {
-    let feed: FeedModel
-    let state: EchoFeedState
-
-    var body: some View {
-        HStack {
-            if state.canPlayAll {
-                Button("Play", systemImage: "play.fill") { feed.playAll(shuffle: false) }
-                    .buttonStyle(.borderedProminent)
-                Button("Shuffle", systemImage: "shuffle") { feed.playAll(shuffle: true) }
-            }
-            Spacer()
-            if state.canFilter {
-                TextField("Filter", text: Binding(get: { state.filterText }, set: { feed.setFilterText($0) }))
-                    .onSubmit { feed.submitFilter() }
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 180)
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 12)
     }
 }

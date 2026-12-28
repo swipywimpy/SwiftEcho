@@ -18,6 +18,9 @@ final class PlayerModel {
     private(set) var isLoading = false
     private(set) var canGoNext = false
     private(set) var canGoPrevious = false
+    private(set) var isShuffled = false
+    private(set) var repeatMode = EchoRepeatMode.off
+    private(set) var volume = 1.0
     private(set) var positionMs = 0.0
     private(set) var durationMs = 0.0
     private(set) var error: PlayerError?
@@ -82,6 +85,9 @@ final class PlayerModel {
     func next() { engine.next() }
     func previous() { engine.previous() }
     func seek(toMs position: Double) { engine.seekTo(positionMs: position) }
+    func toggleShuffle() { engine.toggleShuffle() }
+    func cycleRepeatMode() { engine.cycleRepeatMode() }
+    func setVolume(_ volume: Double) { engine.setVolume(volume: Float(volume)) }
     func setAppInForeground(_ foreground: Bool) { engine.setAppInForeground(foreground: foreground) }
 
     var selectedSource: String {
@@ -112,6 +118,9 @@ final class PlayerModel {
         canGoNext = state.canGoNext
         canGoPrevious = state.canGoPrevious
         trackKey = state.trackKey
+        isShuffled = state.isShuffled
+        repeatMode = state.repeatMode
+        volume = Double(state.volume)
         if artworkUri != state.artworkUri {
             artworkUri = state.artworkUri
             loadArtwork(state.artworkUri, headers: state.artworkHeaders)

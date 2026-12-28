@@ -6,3 +6,4 @@ FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/build/xcode-frameworks/$(CONFIG
 // Echo's Compose fork defines WindowScope in both its ui and desktop-native libraries. The linker
 // only accepts that while stripping dead code, which is also how Kotlin links Echo's own app.
 DEAD_CODE_STRIPPING = YES
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
