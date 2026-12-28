@@ -28,6 +28,7 @@ include(":exts:offline")
 include(":apps:android")
 include(":apps:desktop")
 include(":apps:ios")
+include(":apps:macos")
 include(":apps:web")
 includeBuild("gradle-plugin")
 

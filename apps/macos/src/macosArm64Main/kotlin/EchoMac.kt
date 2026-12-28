@@ -1,0 +1,176 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
+package dev.brahmkshatriya.echo.mac
+
+import androidx.compose.runtime.snapshotFlow
+import dev.brahmkshatriya.echo.app.extensions.EchoAppRuntime
+import dev.brahmkshatriya.echo.app.extensions.ExtensionLoadState
+import dev.brahmkshatriya.echo.app.extensions.ManagedExtension
+import dev.brahmkshatriya.echo.app.platform.createPlaybackComponent
+import dev.brahmkshatriya.echo.app.playback.isPlayableAudioFile
+import dev.brahmkshatriya.echo.app.playback.playLocalAudioFiles
+import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
+import dev.brahmkshatriya.echo.offline.offlineBuiltInExtension
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import platform.Foundation.NSHomeDirectory
+import platform.posix.setenv
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val SHUTDOWN_TIMEOUT_MS = 1_500L
+
+/**
+ * The SwiftUI app's only entry point into Echo's engine. Create it once, on the main thread.
+ *
+ * Every callback arrives on the main thread. [EchoAppRuntime]'s player session stays headless:
+ * nothing here calls `attachUi()`, so the session itself flushes Compose snapshot writes and
+ * [snapshotFlow] keeps emitting without a composition.
+ *
+ * [dataName] keeps storage and caches apart from the Compose desktop app, which may be installed too.
+ */
+class EchoMac(resourceRoot: String, dataName: String) {
+    init {
+        // Both are read lazily by the engine, so they have to be set before the runtime exists.
+        setenv("COMPOSE_RESOURCE_ROOT", resourceRoot, 1)
+        setenv("ECHO_DESKTOP_DIR_NAME", dataName, 1)
+    }
+
+    private val runtime = EchoAppRuntime.create(
+        playback = createPlaybackComponent(),
+        builtInExtensions = listOf(
+            kmplayerBuiltInExtension(),
+            offlineBuiltInExtension(),
+        ),
+        appId = dataName,
+        // The shared "Echo Link Opener" helper belongs to the Compose app.
+        syncPlatformLinks = false,
+    )
+    private val session = runtime.playback.session
+    private val scope = session.scope
+    private val audioReader =
+        LocalAudioReader("${NSHomeDirectory()}/Library/Caches/$dataName/local_artwork")
+
+    // region Observation
+
+    fun observePlayer(onChange: (EchoPlayerState) -> Unit): EchoSubscription =
+        observe(::playerState, onChange)
+
+    fun observeTimeline(onChange: (EchoTimeline) -> Unit): EchoSubscription =
+        observe(::timeline, onChange)
+
+    fun observeErrors(onChange: (List<EchoPlaybackError>) -> Unit): EchoSubscription =
+        observe(
+            {
+                session.pendingErrors.map {
+                    EchoPlaybackError(it.id, it.header, it.title, it.details)
+                }
+            },
+            onChange,
+        )
+
+    fun observeExtensions(onChange: (List<EchoExtensionInfo>) -> Unit): EchoSubscription =
+        observe({ runtime.extensions.extensions.map { it.toInfo() } }, onChange)
+
+    private fun <T> observe(read: () -> T, onChange: (T) -> Unit): EchoSubscription {
+        val job = scope.launch {
+            snapshotFlow(read).distinctUntilChanged().collect { onChange(it) }
+        }
+        return EchoSubscription { job.cancel() }
+    }
+
+    private fun playerState(): EchoPlayerState {
+        val media = session.currentMedia
+        return EchoPlayerState(
+            entryId = session.currentEntryId,
+            hasMedia = media != null,
+            title = media?.title.orEmpty(),
+            artist = media?.artist.orEmpty(),
+            album = media?.album.orEmpty(),
+            artworkUri = media?.artworkUri,
+            isPlaying = session.isPlaying,
+            isLoading = session.isLoading,
+            canGoNext = session.nextEntryId() != null,
+            canGoPrevious = media != null,
+        )
+    }
+
+    private fun timeline(): EchoTimeline {
+        val state = session.activeTimeline?.second
+        return EchoTimeline(
+            entryId = session.currentEntryId,
+            positionMs = state?.positionMs?.toDouble() ?: 0.0,
+            durationMs = state?.durationMs?.toDouble() ?: 0.0,
+        )
+    }
+
+    // endregion
+
+    // region Playback
+
+    /** Replaces the queue with [paths]. [onResult] gets false when none of them is playable audio. */
+    fun playLocalFiles(paths: List<String>, onResult: (Boolean) -> Unit) {
+        val playable = paths.filter { isPlayableAudioFile(it.substringAfterLast('/')) }
+        if (playable.isEmpty()) {
+            onResult(false)
+            return
+        }
+        scope.launch {
+            val files = playable.map { audioReader.read(it) }
+            runtime.playbackBridge.ensureReadyForPlayback()
+            onResult(session.playLocalAudioFiles(files))
+        }
+    }
+
+    fun togglePlayPause() = session.togglePlayPause()
+
+    fun next() = session.next()
+
+    fun previous() = session.previous()
+
+    fun seekTo(positionMs: Double) = session.seekTo(positionMs.toFloat())
+
+    fun dismissError(id: Long) = session.dismissError(id)
+
+    // endregion
+
+    /** Installs an extension package from disk. [onResult] gets null on success, else the reason. */
+    fun installExtension(path: String, onResult: (String?) -> Unit) {
+        scope.launch {
+            val result = runtime.extensions.installLocalFilePath(path)
+            onResult(result.exceptionOrNull()?.let { it.message ?: it.toString() })
+        }
+    }
+
+    fun setAppInForeground(foreground: Boolean) =
+        runtime.extensions.setAppInForeground(foreground)
+
+    /** Saves the playback position and stops helper processes. Call before the app terminates. */
+    fun shutdown(onFinished: () -> Unit) {
+        // The session scope is cancelled while closing, so this has to outlive it.
+        kotlinx.coroutines.MainScope().launch {
+            val finished = withTimeoutOrNull(SHUTDOWN_TIMEOUT_MS.milliseconds) {
+                runtime.closeAndJoin()
+                true
+            }
+            if (finished != true) runtime.close()
+            onFinished()
+        }
+    }
+}
+
+private fun ManagedExtension.toInfo() = EchoExtensionInfo(
+    id = id,
+    name = name,
+    version = version,
+    runtime = runtime.name,
+    isLoaded = state is ExtensionLoadState.Loaded,
+    status = when (val current = state) {
+        ExtensionLoadState.Unloaded -> "Unloaded"
+        ExtensionLoadState.Loading -> "Loading"
+        ExtensionLoadState.Loaded -> "Loaded"
+        ExtensionLoadState.Disabled -> "Disabled"
+        is ExtensionLoadState.Error -> current.message
+    },
+)

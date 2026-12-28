@@ -1,0 +1,42 @@
+package dev.brahmkshatriya.echo.mac
+
+/** Plain snapshots handed to Swift. They never expose Compose state or engine types. */
+data class EchoPlayerState(
+    val entryId: Int,
+    val hasMedia: Boolean,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val artworkUri: String?,
+    val isPlaying: Boolean,
+    val isLoading: Boolean,
+    val canGoNext: Boolean,
+    val canGoPrevious: Boolean,
+)
+
+data class EchoTimeline(
+    val entryId: Int,
+    val positionMs: Double,
+    val durationMs: Double,
+)
+
+data class EchoPlaybackError(
+    val id: Long,
+    val header: String,
+    val title: String,
+    val details: String,
+)
+
+data class EchoExtensionInfo(
+    val id: String,
+    val name: String,
+    val version: String,
+    val runtime: String,
+    val isLoaded: Boolean,
+    val status: String,
+)
+
+/** Handle returned by every `observe…` call. Cancelling stops further callbacks. */
+class EchoSubscription internal constructor(private val onCancel: () -> Unit) {
+    fun cancel() = onCancel()
+}
