@@ -7,13 +7,10 @@ import dev.brahmkshatriya.echo.app.ui.feed.FeedHandle
 import dev.brahmkshatriya.echo.app.ui.feed.mediaTypeLabel
 import dev.brahmkshatriya.echo.app.ui.media.MediaViewModel
 import dev.brahmkshatriya.echo.app.ui.media.buildInfoPrimaryLine
-import dev.brahmkshatriya.echo.models.Album
 import dev.brahmkshatriya.echo.models.Artist
 import dev.brahmkshatriya.echo.models.MediaList
-import dev.brahmkshatriya.echo.models.Playlist
 import dev.brahmkshatriya.echo.models.Radio
 import dev.brahmkshatriya.echo.models.Tab
-import dev.brahmkshatriya.echo.models.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -70,13 +67,7 @@ class EchoMediaPage internal constructor(
         val item = state.item
         val banner = (item as? Artist)?.banners?.firstOrNull() ?: item.background
         return EchoMediaState(
-            kind = when (item) {
-                is Track -> EchoCardKind.Track
-                is Album -> EchoCardKind.Album
-                is Artist -> EchoCardKind.Artist
-                is Playlist -> EchoCardKind.Playlist
-                is Radio -> EchoCardKind.Radio
-            },
+            kind = item.cardKind(),
             title = item.title,
             typeLabel = mediaTypeLabel(item),
             subtitle = item.subtitle?.takeIf { it.isNotBlank() },

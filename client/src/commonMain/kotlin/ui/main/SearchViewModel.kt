@@ -19,6 +19,7 @@ import dev.brahmkshatriya.echo.app.storage.FeedCacheScope
 import dev.brahmkshatriya.echo.app.ui.feed.FeedCacheBinding
 import dev.brahmkshatriya.echo.app.ui.feed.FeedController
 import dev.brahmkshatriya.echo.app.ui.feed.FeedFilterSortSelection
+import dev.brahmkshatriya.echo.app.ui.feed.FeedHandle
 import dev.brahmkshatriya.echo.app.ui.feed.FeedUiState
 import dev.brahmkshatriya.echo.app.ui.feed.HandleFeedDataSource
 import dev.brahmkshatriya.echo.models.Capability
@@ -38,10 +39,10 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val QUICK_SEARCH_DEBOUNCE_MS = 200L
 private const val MAX_RECENT_QUERIES = 12
 
-internal class SearchViewModel(
+class SearchViewModel(
     private val extensionComponent: ExtensionComponent,
 ) : ViewModel() {
-    val controller = FeedController(
+    internal val controller = FeedController(
         scope = viewModelScope,
         initialButtons = SearchDefaultButtons,
         onLoadError = { err, classified ->
@@ -82,6 +83,9 @@ internal class SearchViewModel(
     private var persistedRecentQueries: List<String> = emptyList()
 
     val feedState: FeedUiState get() = controller.state
+
+    /** The same controller, for front ends outside this module. */
+    val feed: FeedHandle get() = controller
 
     init {
         observeSelectedExtension()

@@ -69,6 +69,9 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut("o")
             Button("Add Music Folder…") { player.isChoosingFolder = true }
         }
+        CommandGroup(after: .textEditing) {
+            Button("Search") { navigation.startSearch() }.keyboardShortcut("f")
+        }
         CommandGroup(before: .sidebar) {
             Button("Refresh") { navigation.refresh() }
                 .keyboardShortcut("r")

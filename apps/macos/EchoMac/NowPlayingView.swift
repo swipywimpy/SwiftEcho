@@ -19,7 +19,7 @@ struct NowPlayingView: View {
                 if !player.album.isEmpty { link(player.album, to: player.albumLink).opacity(0.8) }
             }
             .lineLimit(1)
-            SeekBar { EmptyView() }.frame(maxWidth: 440)
+            SeekBar().frame(maxWidth: 440)
             HStack(spacing: 18) {
                 ShuffleButton()
                 TransportControls()
@@ -97,55 +97,62 @@ struct ArtworkView: View {
     }
 }
 
-struct SeekBar<Caption: View>: View {
+struct SeekBar: View {
     enum Style {
         /// The times sit under the bar.
         case full
-        /// A thin line under the caption.
-        case hidden
-        /// The times replace the caption, and the line thickens.
+        /// Only a thin line.
+        case line
+        /// A thicker line between the times.
         case inline
     }
 
     @Environment(PlayerModel.self) private var player
     var style = Style.full
-    @ViewBuilder var caption: Caption
     /// Set while dragging, so engine updates do not move the bar under the pointer.
     @State private var scrubMs: Double?
 
     private var position: Double { min(scrubMs ?? player.positionMs, player.durationMs) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: style == .full ? 4 : 0) {
-            switch style {
-            case .full: EmptyView()
-            case .hidden: caption
-            case .inline: times
+        Group {
+            if style == .full {
+                VStack(spacing: 4) {
+                    slider(height: 6)
+                    HStack {
+                        elapsed
+                        Spacer()
+                        remaining
+                    }
+                }
+            } else {
+                HStack(spacing: 8) {
+                    if style == .inline { elapsed }
+                    slider(height: style == .inline ? 5 : 3)
+                    if style == .inline { remaining }
+                }
+                // Constant, so the bar does not jump when it thickens.
+                .frame(height: 14)
             }
-            LineSlider(
-                value: player.durationMs > 0 ? position / player.durationMs : 0,
-                label: "Position",
-                height: style == .full ? 6 : style == .inline ? 5 : 3
-            ) { fraction, isFinal in
-                let target = fraction * player.durationMs
-                scrubMs = isFinal ? nil : target
-                if isFinal { player.seek(toMs: target) }
-            }
-            .disabled(player.durationMs <= 0)
-            // Constant, so the bar does not jump when it thickens.
-            .frame(height: style == .full ? nil : 12)
-            if style == .full { times }
-        }
-    }
-
-    private var times: some View {
-        HStack {
-            Text(formatted(position))
-            Spacer()
-            Text("-" + formatted(player.durationMs - position))
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.primary.opacity(0.7))
+    }
+
+    private var elapsed: some View { Text(formatted(position)).fixedSize() }
+    private var remaining: some View { Text("-" + formatted(player.durationMs - position)).fixedSize() }
+
+    private func slider(height: Double) -> some View {
+        LineSlider(
+            value: player.durationMs > 0 ? position / player.durationMs : 0,
+            label: "Position",
+            height: height
+        ) { fraction, isFinal in
+            let target = fraction * player.durationMs
+            scrubMs = isFinal ? nil : target
+            if isFinal { player.seek(toMs: target) }
+        }
+        .disabled(player.durationMs <= 0)
     }
 
     private func formatted(_ milliseconds: Double) -> String {

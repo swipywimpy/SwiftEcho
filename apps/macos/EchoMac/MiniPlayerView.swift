@@ -55,6 +55,10 @@ struct MiniPlayerView: View {
         .accessibilityLabel("Player")
     }
 
+    private var byline: String {
+        [player.artist, player.album].filter { !$0.isEmpty }.joined(separator: " — ")
+    }
+
     private var nowPlaying: some View {
         HStack(spacing: 11) {
             Button { navigation.showsPlayer = true } label: {
@@ -73,16 +77,17 @@ struct MiniPlayerView: View {
             .buttonStyle(.plain)
             .help("Show Full Player")
             .accessibilityLabel("Show Full Player")
-            VStack(alignment: .leading, spacing: 1) {
-                Text(player.title).font(.callout.weight(.semibold)).lineLimit(1)
-                SeekBar(style: isCenterHovered ? .inline : .hidden) {
-                    Text(player.artist.isEmpty ? " " : player.artist)
-                        .font(.caption)
-                        .foregroundStyle(.primary.opacity(0.75))
-                        .lineLimit(1)
+            // Names in the middle, with the seek line along the bottom of the bar.
+            VStack(spacing: 1) {
+                Text(player.title).font(.callout.weight(.semibold))
+                if !byline.isEmpty {
+                    Text(byline).font(.caption).foregroundStyle(.primary.opacity(0.75))
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .offset(y: isCenterHovered ? -5 : -2)
+            .overlay(alignment: .bottom) { SeekBar(style: isCenterHovered ? .inline : .line) }
             TrackMenu()
         }
         .frame(maxWidth: .infinity)

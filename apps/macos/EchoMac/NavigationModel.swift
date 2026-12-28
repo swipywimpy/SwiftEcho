@@ -79,7 +79,7 @@ final class NavigationModel {
         }
     }
 
-    var canRefresh: Bool { path.last != .player && (route != .search || !path.isEmpty) }
+    var canRefresh: Bool { path.last != .player }
 
     func refresh() {
         switch path.last {
@@ -90,9 +90,16 @@ final class NavigationModel {
             switch route {
             case .home: player.home.refresh()
             case .library: player.library.refresh()
-            case .search: break
+            case .search: player.search.results.refresh()
             }
         }
+    }
+
+    /// Goes to the Search screen with the field ready to type in.
+    func startSearch() {
+        selection = .search
+        path = []
+        player.search.wantsFocus = true
     }
 
     /// Opened pages belong to the extension they came from, so switching leaves them behind.

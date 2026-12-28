@@ -41,6 +41,7 @@ final class PlayerModel {
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
     @ObservationIgnored private(set) lazy var home = FeedModel(engine.home)
     @ObservationIgnored private(set) lazy var library = FeedModel(engine.library)
+    @ObservationIgnored private(set) lazy var search = SearchModel(engine.search)
 
     init() {
         guard let resources = Bundle.main.resourcePath else {

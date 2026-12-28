@@ -31,19 +31,23 @@ extension View {
         if #available(macOS 26, *) {
             // The system's own fade goes away with the toolbar background, which draws a line.
             toolbarBackground(.hidden, for: .windowToolbar)
-                .mask {
-                    VStack(spacing: 0) {
-                        LinearGradient(
-                            stops: [.init(color: .clear, location: 0.35), .init(color: .black, location: 1)],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                        .frame(height: 64)
-                        Color.black
-                    }
-                    .ignoresSafeArea()
-                }
+                .fadesTop(over: 64, from: 0.35)
         } else {
             self
+        }
+    }
+
+    func fadesTop(over height: Double, from start: Double = 0) -> some View {
+        mask {
+            VStack(spacing: 0) {
+                LinearGradient(
+                    stops: [.init(color: .clear, location: start), .init(color: .black, location: 1)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: height)
+                Color.black
+            }
+            .ignoresSafeArea()
         }
     }
 

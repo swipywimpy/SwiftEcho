@@ -17,6 +17,7 @@ import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
 import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
 import dev.brahmkshatriya.echo.app.ui.main.HomeViewModel
 import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
+import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
 import dev.brahmkshatriya.echo.app.ui.media.MediaViewModel
 import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
 import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
@@ -156,6 +157,13 @@ class EchoMac(resourceRoot: String, dataName: String) {
 
     val library: EchoFeed by lazy {
         mainFeed("library", LibraryViewModel(runtime.extensions), Capability.LibraryFeed, QueueMainTab.Library)
+    }
+
+    /** Created on first use, like [home]. */
+    val search: EchoSearch by lazy {
+        val viewModel = SearchViewModel(runtime.extensions)
+        viewModels.put("search", viewModel)
+        EchoSearch(runtime, scope, viewModel)
     }
 
     private fun mainFeed(

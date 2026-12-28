@@ -129,13 +129,7 @@ private class FeedRowBuilder(
         val track = item as? Track
         return EchoMediaCard(
             id = "$index:${item.id}",
-            kind = when (item) {
-                is Track -> EchoCardKind.Track
-                is Album -> EchoCardKind.Album
-                is Artist -> EchoCardKind.Artist
-                is Playlist -> EchoCardKind.Playlist
-                is Radio -> EchoCardKind.Radio
-            },
+            kind = item.cardKind(),
             title = item.title,
             subtitle = formatMediaSubtitle(item, omitDuration = true),
             duration = formatDurationMs(track?.durationMs),
@@ -146,7 +140,7 @@ private class FeedRowBuilder(
             trackKey = track?.let { trackKey(extensionId, it) },
             trackNumber = track?.albumOrderNumber,
             link = null,
-            page = if (item is Track || item is Radio) null else mediaLink(extensionId, item),
+            page = item.pageLink(extensionId),
             albumLink = track?.album?.let { mediaLink(extensionId, it) },
             artistLinks = track?.artists.orEmpty().mapNotNull { mediaLink(extensionId, it) },
             item = item,
@@ -184,6 +178,7 @@ private class FeedRowBuilder(
     private fun shelfSource(title: String, more: FeedRef?): QueueSource = when {
         more != null -> link(more, title, null).let { QueueSource.Feed(extensionId, more, it.title, it.subtitle) }
         source is QueueSource.MainTab && title.isNotBlank() -> source.copy(shelfTitle = title)
+        source is QueueSource.Search && title.isNotBlank() -> source.copy(shelfTitle = title)
         else -> source
     }
 }
@@ -195,3 +190,15 @@ internal fun ImageSource?.displayUri(): String? = when (this) {
 }
 
 internal fun ImageSource?.displayHeaders(): Map<String, String> = (this as? ImageSource.Url)?.headers.orEmpty()
+
+internal fun MediaItem.cardKind(): EchoCardKind = when (this) {
+    is Track -> EchoCardKind.Track
+    is Album -> EchoCardKind.Album
+    is Artist -> EchoCardKind.Artist
+    is Playlist -> EchoCardKind.Playlist
+    is Radio -> EchoCardKind.Radio
+}
+
+/** Tracks and radios play instead of opening a page. */
+internal fun MediaItem.pageLink(extensionId: String): EchoMediaLink? =
+    if (this is Track || this is Radio) null else mediaLink(extensionId, this)

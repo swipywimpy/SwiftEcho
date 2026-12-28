@@ -134,12 +134,7 @@ private struct RouteView: View {
         case .library:
             FeedView(feed: player.library, title: "Library", isMainScreen: true)
         case .search:
-            ContentUnavailableView(
-                "Search",
-                systemImage: route.symbol,
-                description: Text("This screen isn’t built yet.")
-            )
-            .navigationTitle("Search")
+            SearchView(search: player.search)
         }
     }
 }
