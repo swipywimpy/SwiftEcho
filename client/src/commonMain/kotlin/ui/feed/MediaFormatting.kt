@@ -87,7 +87,7 @@ internal fun playabilityReason(playability: Playability): String? = when (playab
     is Playability.Unavailable -> playability.reason?.takeIf { it.isNotBlank() } ?: "Unavailable"
 }
 
-internal fun mediaTypeLabel(item: MediaItem): String = when (item) {
+fun mediaTypeLabel(item: MediaItem): String = when (item) {
     is Track -> when (item.type) {
         Track.Type.Song, Track.Type.VideoSong -> "Song"
         Track.Type.Podcast -> "Podcast"

@@ -13,6 +13,9 @@ extension View {
         }
     }
 
+    /// The see-through kind, for controls over artwork. The dimming keeps them readable.
+    func clearGlass(in shape: some Shape) -> some View { modifier(ClearGlass(shape: shape)) }
+
     @ViewBuilder
     func glassButton(isProminent: Bool = false) -> some View {
         if #available(macOS 26, *) {
@@ -26,7 +29,19 @@ extension View {
     @ViewBuilder
     func softTopEdge() -> some View {
         if #available(macOS 26, *) {
-            scrollEdgeEffectStyle(.soft, for: .top).toolbarBackground(.hidden, for: .windowToolbar)
+            // The system's own fade goes away with the toolbar background, which draws a line.
+            toolbarBackground(.hidden, for: .windowToolbar)
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(
+                            stops: [.init(color: .clear, location: 0.35), .init(color: .black, location: 1)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .frame(height: 64)
+                        Color.black
+                    }
+                    .ignoresSafeArea()
+                }
         } else {
             self
         }
@@ -36,5 +51,20 @@ extension View {
     @ViewBuilder
     func hidesToolbarTitle() -> some View {
         if #available(macOS 15, *) { toolbar(removing: .title) } else { self }
+    }
+}
+
+private struct ClearGlass<S: Shape>: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let shape: S
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content
+                .glassEffect(.clear.interactive(), in: shape)
+                .background((colorScheme == .dark ? Color.black : .white).opacity(0.12), in: shape)
+        } else {
+            content.glass(in: shape)
+        }
     }
 }

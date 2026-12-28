@@ -30,11 +30,22 @@ private const val MAX_TRANSFORM_ITEMS = 2000
 private const val MAX_CONSECUTIVE_EMPTY_APPEND_PAGES = 2
 private const val CUSTOM_SEARCH_DEBOUNCE_MS = 350L
 
+/** What a front end outside this module can do with a feed. */
+interface FeedHandle {
+    val state: FeedUiState
+    fun selectTab(tab: Tab)
+    fun retry()
+    fun loadMore()
+    fun setSearchQuery(query: String)
+    fun submitSearch()
+    fun createTrackPaginationSeed(): SeededTrackPage
+}
+
 internal class FeedController(
     private val scope: CoroutineScope,
     initialButtons: FeedButtons = FeedButtons.None,
     private val onLoadError: ((Throwable, FeedErrorState) -> Unit)? = null,
-) {
+) : FeedHandle {
     private data class BaseTabSnapshot(
         val tabId: String?,
         val rawItems: List<FeedItem>,
@@ -50,7 +61,7 @@ internal class FeedController(
         val skipNetwork: Boolean,
     )
 
-    var state by mutableStateOf(FeedUiState(buttons = initialButtons))
+    override var state by mutableStateOf(FeedUiState(buttons = initialButtons))
         private set
 
     private var source: FeedDataSource? = null
@@ -132,7 +143,7 @@ internal class FeedController(
         loadFromScratch(isRefresh = useRefreshIndicator, preferredTabId = keepTabId, forceNetwork = true)
     }
 
-    fun retry() = refresh(showRefreshIndicator = false)
+    override fun retry() = refresh(showRefreshIndicator = false)
 
     fun suspendForReload() {
         val currentSource = source ?: return
@@ -180,7 +191,7 @@ internal class FeedController(
         loadFromScratch(isRefresh = true, preferredTabId = keepTabId, forceNetwork = true)
     }
 
-    fun selectTab(tab: Tab) {
+    override fun selectTab(tab: Tab) {
         val currentSource = source ?: return
         if (state.selectedTabId == tab.id && state.error == null && state.staleError == null) return
         beginGeneration()
@@ -196,7 +207,7 @@ internal class FeedController(
         loadFirstPageForTab(tab, gen)
     }
 
-    fun loadMore() {
+    override fun loadMore() {
         val currentSource = source ?: return
         val cursor = state.nextCursor ?: return
         if (state.isInitialLoading || state.isRefreshing || state.isRevalidating ||
@@ -254,7 +265,7 @@ internal class FeedController(
         }
     }
 
-    fun createTrackPaginationSeed(): SeededTrackPage {
+    override fun createTrackPaginationSeed(): SeededTrackPage {
         val snapshot = state
         val currentSource = source
         val nextCursor = snapshot.nextCursor
@@ -306,7 +317,7 @@ internal class FeedController(
         state = state.copy(isSearchExpanded = expanded)
     }
 
-    fun setSearchQuery(query: String) {
+    override fun setSearchQuery(query: String) {
         if (state.searchQuery == query) return
         val searchMode = state.buttons.search
         if (searchMode !is FeedSearch.Custom) {
@@ -334,7 +345,7 @@ internal class FeedController(
         }
     }
 
-    fun submitSearch() {
+    override fun submitSearch() {
         searchDebounceJob?.cancel()
         val currentQuery = state.searchQuery
         val searchMode = state.buttons.search

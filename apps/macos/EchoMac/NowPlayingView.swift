@@ -4,6 +4,7 @@ import SwiftUI
 /// The full player, over a blurred copy of the artwork.
 struct NowPlayingView: View {
     @Environment(PlayerModel.self) private var player
+    @Environment(NavigationModel.self) private var navigation
 
     var body: some View {
         VStack(spacing: 22) {
@@ -14,20 +15,19 @@ struct NowPlayingView: View {
                 .animation(.spring(duration: 0.45, bounce: 0.25), value: player.isPlaying)
             VStack(spacing: 4) {
                 Text(player.title).font(.title2.bold())
-                if !subtitle.isEmpty {
-                    Text(subtitle).font(.title3).foregroundStyle(.secondary)
-                }
+                if !player.artist.isEmpty { link(player.artist, to: player.artistLinks.first) }
+                if !player.album.isEmpty { link(player.album, to: player.albumLink).opacity(0.8) }
             }
             .lineLimit(1)
-            SeekBar().frame(maxWidth: 440)
-            HStack(spacing: 34) {
+            SeekBar { EmptyView() }.frame(maxWidth: 440)
+            HStack(spacing: 18) {
                 ShuffleButton()
                 TransportControls()
                 RepeatButton()
             }
-            .padding(.horizontal, 30)
-            .frame(height: 72)
-            .glass(in: .capsule)
+            .padding(.horizontal, 24)
+            .frame(height: 76)
+            .clearGlass(in: .capsule)
             VolumeSlider().frame(maxWidth: 260)
         }
         .padding(28)
@@ -39,8 +39,13 @@ struct NowPlayingView: View {
         .toolbarBackground(.hidden, for: .windowToolbar)
     }
 
-    private var subtitle: String {
-        [player.artist, player.album].filter { !$0.isEmpty }.joined(separator: " — ")
+    @ViewBuilder private func link(_ title: String, to page: EchoMediaLink?) -> some View {
+        let text = Text(title).font(.title3).foregroundStyle(.secondary)
+        if let page {
+            Button { navigation.open(page) } label: { text }.buttonStyle(.plain)
+        } else {
+            text
+        }
     }
 
     private var backdrop: some View {
@@ -92,38 +97,55 @@ struct ArtworkView: View {
     }
 }
 
-struct SeekBar: View {
+struct SeekBar<Caption: View>: View {
+    enum Style {
+        /// The times sit under the bar.
+        case full
+        /// A thin line under the caption.
+        case hidden
+        /// The times replace the caption, and the line thickens.
+        case inline
+    }
+
     @Environment(PlayerModel.self) private var player
-    /// Leaves out the times, which show in a tooltip instead.
-    var isCompact = false
+    var style = Style.full
+    @ViewBuilder var caption: Caption
     /// Set while dragging, so engine updates do not move the bar under the pointer.
     @State private var scrubMs: Double?
 
     private var position: Double { min(scrubMs ?? player.positionMs, player.durationMs) }
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: style == .full ? 4 : 0) {
+            switch style {
+            case .full: EmptyView()
+            case .hidden: caption
+            case .inline: times
+            }
             LineSlider(
                 value: player.durationMs > 0 ? position / player.durationMs : 0,
                 label: "Position",
-                height: isCompact ? 3 : 6
+                height: style == .full ? 6 : style == .inline ? 5 : 3
             ) { fraction, isFinal in
                 let target = fraction * player.durationMs
                 scrubMs = isFinal ? nil : target
                 if isFinal { player.seek(toMs: target) }
             }
             .disabled(player.durationMs <= 0)
-            .help(isCompact ? "\(formatted(position)) of \(formatted(player.durationMs))" : "")
-            if !isCompact {
-                HStack {
-                    Text(formatted(position))
-                    Spacer()
-                    Text("-" + formatted(player.durationMs - position))
-                }
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-            }
+            // Constant, so the bar does not jump when it thickens.
+            .frame(height: style == .full ? nil : 12)
+            if style == .full { times }
         }
+    }
+
+    private var times: some View {
+        HStack {
+            Text(formatted(position))
+            Spacer()
+            Text("-" + formatted(player.durationMs - position))
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.primary.opacity(0.7))
     }
 
     private func formatted(_ milliseconds: Double) -> String {
@@ -215,14 +237,40 @@ private struct ModeButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
             .fontWeight(.semibold)
-            .foregroundStyle(.primary.opacity(isOn ? 1 : 0.6))
-            .padding(5)
-            // A highlight rather than the accent colour, which can vanish against the artwork behind the glass.
-            .background(.primary.opacity(isOn ? 0.2 : 0), in: .rect(cornerRadius: 7))
-            .contentShape(.rect)
+            .buttonStyle(PlayerButtonStyle(isOn: isOn, isSecondary: true))
             .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// A round highlight under the pointer, and a squeeze on press.
+struct PlayerButtonStyle: ButtonStyle {
+    var size = 30.0
+    /// A highlight rather than the accent colour, which can vanish against the artwork behind the glass.
+    var isOn = false
+    var isSecondary = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        PlayerButton(configuration: configuration, style: self)
+    }
+
+    private struct PlayerButton: View {
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var isHovered = false
+        let configuration: Configuration
+        let style: PlayerButtonStyle
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(.primary.opacity(!isEnabled ? 0.3 : style.isSecondary && !style.isOn ? 0.65 : 1))
+                .frame(width: style.size, height: style.size)
+                .background(.primary.opacity(style.isOn ? 0.22 : isHovered && isEnabled ? 0.12 : 0), in: .circle)
+                .scaleEffect(configuration.isPressed ? 0.88 : 1)
+                .contentShape(.circle)
+                .onHover { isHovered = $0 }
+                .animation(.easeOut(duration: 0.15), value: isHovered)
+                .animation(.spring(duration: 0.25), value: configuration.isPressed)
+        }
     }
 }
 
@@ -231,24 +279,24 @@ struct TransportControls: View {
     var isCompact = false
 
     var body: some View {
-        HStack(spacing: isCompact ? 14 : 30) {
+        HStack(spacing: isCompact ? 0 : 16) {
             Button("Previous", systemImage: "backward.fill") { player.previous() }
                 .font(isCompact ? .title3 : .title)
+                .buttonStyle(PlayerButtonStyle(size: isCompact ? 36 : 52))
                 .disabled(!player.canGoPrevious)
             Button(player.isPlaying ? "Pause" : "Play", systemImage: player.isPlaying ? "pause.fill" : "play.fill") {
                 player.togglePlayPause()
             }
-            .font(.system(size: isCompact ? 22 : 36))
+            .font(.system(size: isCompact ? 24 : 38))
             .contentTransition(.symbolEffect(.replace))
+            .buttonStyle(PlayerButtonStyle(size: isCompact ? 42 : 60))
             .opacity(player.isLoading ? 0 : 1)
             .overlay { if player.isLoading { ProgressView().controlSize(.small) } }
-            // Keeps its neighbours still when the symbol changes.
-            .frame(width: isCompact ? 24 : 40)
             Button("Next", systemImage: "forward.fill") { player.next() }
                 .font(isCompact ? .title3 : .title)
+                .buttonStyle(PlayerButtonStyle(size: isCompact ? 36 : 52))
                 .disabled(!player.canGoNext)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.plain)
     }
 }

@@ -22,6 +22,7 @@ import dev.brahmkshatriya.echo.app.ui.feed.FeedCacheBinding
 import dev.brahmkshatriya.echo.app.ui.feed.FeedController
 import dev.brahmkshatriya.echo.app.ui.feed.FeedDataSource
 import dev.brahmkshatriya.echo.app.ui.feed.FeedErrorState
+import dev.brahmkshatriya.echo.app.ui.feed.FeedHandle
 import dev.brahmkshatriya.echo.app.ui.feed.FeedFilterSortSelection
 import dev.brahmkshatriya.echo.app.ui.feed.FeedUiState
 import dev.brahmkshatriya.echo.app.ui.feed.HandleFeedDataSource
@@ -67,7 +68,7 @@ internal val MediaRelatedDefaultButtons = FeedButtons(
 internal val TrackContextStaticButtons = FeedButtons.None
 
 @Immutable
-internal data class MediaUiState(
+data class MediaUiState(
     val item: MediaItem,
     val isLoadingDetails: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -88,7 +89,7 @@ internal data class MediaUiState(
     val hasRelatedSection: Boolean = false,
 )
 
-internal class MediaViewModel(
+class MediaViewModel(
     private val extensionComponent: ExtensionComponent,
     private val extensionId: String,
     initialItem: MediaItem,
@@ -125,16 +126,20 @@ internal class MediaViewModel(
         )
     }
 
-    val tracksController = FeedController(
+    internal val tracksController = FeedController(
         viewModelScope,
         initialButtons = MediaTracksDefaultButtons,
         onLoadError = recordFeedCrash,
     )
-    val relatedController = FeedController(
+    internal val relatedController = FeedController(
         viewModelScope,
         initialButtons = MediaRelatedDefaultButtons,
         onLoadError = recordFeedCrash,
     )
+
+    /** The same controllers, for front ends outside this module. */
+    val tracksFeed: FeedHandle get() = tracksController
+    val relatedFeed: FeedHandle get() = relatedController
 
     val tracksState: FeedUiState get() = tracksController.state
     val relatedState: FeedUiState get() = relatedController.state

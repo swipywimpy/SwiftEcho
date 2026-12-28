@@ -12,6 +12,8 @@ final class PlayerModel {
     private(set) var album = ""
     private(set) var artwork: NSImage?
     private(set) var trackKey: String?
+    private(set) var albumLink: EchoMediaLink?
+    private(set) var artistLinks: [EchoMediaLink] = []
     private(set) var sources: [EchoSource] = []
     private(set) var musicFolders: EchoMusicFolders?
     private(set) var isPlaying = false
@@ -95,6 +97,7 @@ final class PlayerModel {
         set { engine.selectSource(id: newValue) }
     }
     func addMusicFolder(_ url: URL) { engine.addMusicFolder(path: url.path(percentEncoded: false)) }
+    func openMedia(_ link: EchoMediaLink) -> MediaPageModel { MediaPageModel(engine.openMedia(link: link)) }
     func openFeed(_ link: EchoFeedLink) -> FeedModel { FeedModel(engine.openFeed(link: link)) }
 
     func dismissError() {
@@ -118,6 +121,8 @@ final class PlayerModel {
         canGoNext = state.canGoNext
         canGoPrevious = state.canGoPrevious
         trackKey = state.trackKey
+        albumLink = state.albumLink
+        artistLinks = state.artistLinks
         isShuffled = state.isShuffled
         repeatMode = state.repeatMode
         volume = Double(state.volume)

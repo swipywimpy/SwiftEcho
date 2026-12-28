@@ -57,6 +57,13 @@ class EchoFeed internal constructor(
         val queue = card.queue
         if (item !is Track || queue == null) {
             launchPlayback(extensionId, item.title) { runtime.playbackBridge.playMediaItem(extensionId, item) }
+        } else if (queue.tracks != null && queue.isWholeFeed && model.state.nextCursor != null) {
+            launchPlayback(extensionId, item.title) {
+                runtime.playbackBridge.playSeededTracks(
+                    extensionId, model.trackSeed(), queue.source.title,
+                    startIndex = queue.index, source = queue.source,
+                )
+            }
         } else if (queue.tracks != null) {
             runtime.playbackBridge.playTracks(
                 extensionId = extensionId,
@@ -68,6 +75,16 @@ class EchoFeed internal constructor(
         } else {
             runtime.playbackBridge.playTrack(extensionId, item, queue.source.title, queue.source)
         }
+    }
+
+    fun playNext(card: EchoMediaCard) {
+        val track = card.item as? Track ?: return
+        model.snapshot().extensionId?.let { runtime.playbackBridge.playNext(it, track) }
+    }
+
+    fun addToQueue(card: EchoMediaCard) {
+        val track = card.item as? Track ?: return
+        model.snapshot().extensionId?.let { runtime.playbackBridge.addToQueue(it, track) }
     }
 
     fun playAll(shuffle: Boolean) {

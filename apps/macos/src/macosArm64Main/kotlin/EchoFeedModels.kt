@@ -80,14 +80,72 @@ class EchoMediaCard internal constructor(
     val colorHex: String?,
     val isPlayable: Boolean,
     val trackKey: String?,
+    /** The track's place on its album, where the extension gives one. */
+    val trackNumber: Int?,
     /** The feed this opens, for categories. */
     val link: EchoFeedLink?,
+    /** The page this opens, for albums, artists and playlists. */
+    val page: EchoMediaLink?,
+    /** Where a track can lead. */
+    val albumLink: EchoMediaLink?,
+    val artistLinks: List<EchoMediaLink>,
     internal val item: MediaItem?,
     internal val queue: CardQueue?,
 )
 
 /** Where playing a track card starts from. */
-internal class CardQueue(val tracks: List<Track>?, val index: Int, val source: QueueSource)
+internal class CardQueue(
+    val tracks: List<Track>?,
+    val index: Int,
+    val source: QueueSource,
+    /** Whether [tracks] are the feed's own, so pages that are not loaded yet can follow them. */
+    val isWholeFeed: Boolean = false,
+)
+
+/** An album, artist or playlist page. Two links to the same item are equal. */
+class EchoMediaLink internal constructor(
+    val title: String,
+    internal val extensionId: String,
+    internal val item: MediaItem,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is EchoMediaLink && extensionId == other.extensionId &&
+            item.id == other.item.id && item::class == other.item::class && title == other.title
+
+    override fun hashCode(): Int = 31 * extensionId.hashCode() + item.id.hashCode()
+}
+
+internal fun mediaLink(extensionId: String, item: MediaItem): EchoMediaLink? =
+    if (item.id.isBlank() || item.title.isBlank()) null else EchoMediaLink(item.title, extensionId, item)
+
+/** The top of an album, artist or playlist page. */
+data class EchoMediaState(
+    val kind: EchoCardKind,
+    val title: String,
+    val typeLabel: String,
+    val subtitle: String?,
+    val artists: List<EchoMediaLink>,
+    /** Date, number of tracks and length. */
+    val details: String?,
+    val about: String?,
+    val artworkUri: String?,
+    val artworkHeaders: Map<String, String>,
+    /** A wide picture, which some extensions have for artists. */
+    val bannerUri: String?,
+    val bannerHeaders: Map<String, String>,
+    val isLoading: Boolean,
+    val errorTitle: String?,
+    val hasTracks: Boolean,
+    val hasRelated: Boolean,
+    val canLike: Boolean,
+    val isLiked: Boolean,
+    val canSave: Boolean,
+    val isSaved: Boolean,
+    val canFollow: Boolean,
+    val isFollowing: Boolean,
+    val canStartRadio: Boolean,
+    val canShare: Boolean,
+)
 
 class EchoFeedLink internal constructor(
     val title: String,

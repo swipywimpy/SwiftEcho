@@ -25,6 +25,8 @@ final class FeedModel {
     func setFilterText(_ text: String) { feed.setFilterText(text: text) }
     func submitFilter() { feed.submitFilter() }
     func play(_ card: EchoMediaCard) { feed.play(card: card) }
+    func playNext(_ card: EchoMediaCard) { feed.playNext(card: card) }
+    func addToQueue(_ card: EchoMediaCard) { feed.addToQueue(card: card) }
     func playAll(shuffle: Bool) { feed.playAll(shuffle: shuffle) }
 
     func close() {

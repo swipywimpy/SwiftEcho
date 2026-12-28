@@ -623,7 +623,7 @@ private fun PlayabilityWarningPill(reason: String) {
     }
 }
 
-private fun buildInfoPrimaryLine(item: MediaItem, followerCount: Long?): String? {
+fun buildInfoPrimaryLine(item: MediaItem, followerCount: Long?): String? {
     val parts = buildList {
         when (item) {
             is MediaList -> {

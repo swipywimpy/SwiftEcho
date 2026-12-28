@@ -27,6 +27,7 @@ enum MainRoute: String, CaseIterable, Identifiable {
 
 enum Destination: Hashable {
     case feed(EchoFeedLink)
+    case media(EchoMediaLink)
     case player
 }
 
@@ -41,6 +42,7 @@ final class NavigationModel {
 
     @ObservationIgnored private let player: PlayerModel
     @ObservationIgnored private var feeds: [EchoFeedLink: FeedModel] = [:]
+    @ObservationIgnored private var pages: [EchoMediaLink: MediaPageModel] = [:]
 
     init(player: PlayerModel) {
         self.player = player
@@ -62,7 +64,7 @@ final class NavigationModel {
         get { paths[route] ?? [] }
         set {
             paths[route] = newValue
-            closeUnusedFeeds()
+            closeUnusedPages()
         }
     }
 
@@ -77,20 +79,37 @@ final class NavigationModel {
         }
     }
 
-    var currentFeed: FeedModel? {
+    var canRefresh: Bool { path.last != .player && (route != .search || !path.isEmpty) }
+
+    func refresh() {
         switch path.last {
-        case .feed(let link): feed(for: link)
-        case .player: nil
+        case .feed(let link): feed(for: link).refresh()
+        case .media(let link): page(for: link).refresh()
+        case .player: break
         case nil:
             switch route {
-            case .home: player.home
-            case .library: player.library
-            case .search: nil
+            case .home: player.home.refresh()
+            case .library: player.library.refresh()
+            case .search: break
             }
         }
     }
 
+    /// Opened pages belong to the extension they came from, so switching leaves them behind.
+    func closeOpenedPages() {
+        for route in MainRoute.allCases { paths[route] = paths[route]?.filter { $0 == .player } }
+        closeUnusedPages()
+    }
+
     func open(_ link: EchoFeedLink) { path.append(.feed(link)) }
+
+    /// Also closes the full player, which may be where the link was. Does nothing on the page itself.
+    func open(_ link: EchoMediaLink) {
+        var path = path
+        if path.last == .player { path.removeLast() }
+        if path.last != .media(link) { path.append(.media(link)) }
+        self.path = path
+    }
 
     func feed(for link: EchoFeedLink) -> FeedModel {
         if let feed = feeds[link] { return feed }
@@ -99,11 +118,22 @@ final class NavigationModel {
         return feed
     }
 
-    private func closeUnusedFeeds() {
+    func page(for link: EchoMediaLink) -> MediaPageModel {
+        if let page = pages[link] { return page }
+        let page = player.openMedia(link)
+        pages[link] = page
+        return page
+    }
+
+    private func closeUnusedPages() {
         let open = Set(paths.values.joined())
         for (link, feed) in feeds where !open.contains(.feed(link)) {
             feed.close()
             feeds[link] = nil
+        }
+        for (link, page) in pages where !open.contains(.media(link)) {
+            page.close()
+            pages[link] = nil
         }
     }
 }

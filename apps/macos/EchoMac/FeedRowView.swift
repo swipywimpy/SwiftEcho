@@ -4,10 +4,17 @@ import SwiftUI
 /// Distance between a page's content and its edges.
 let pageMargin = 28.0
 
+enum TrackStyle: Equatable {
+    case artwork
+    /// Track numbers instead of artwork, for albums. Leaves out `artist`, who is named above the list.
+    case numbered(artist: String)
+}
+
 struct FeedRowView: View {
     @Environment(NavigationModel.self) private var navigation
     let feed: FeedModel
     let row: EchoFeedRow
+    var trackStyle = TrackStyle.artwork
 
     var body: some View {
         if !row.title.isEmpty { header }
@@ -75,11 +82,13 @@ struct FeedRowView: View {
                 columns: [row.title.isEmpty ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 330), spacing: 12)],
                 spacing: 0
             ) {
-                ForEach(row.cards, id: \.id) { TrackRowView(feed: feed, card: $0) }
+                ForEach(Array(row.cards.enumerated()), id: \.element.id) { index, card in
+                    TrackRowView(feed: feed, card: card, style: trackStyle, position: index + 1)
+                }
             }
             .padding(.horizontal, pageMargin - 8)
         } else {
-            Shelf(cards: row.cards, itemWidth: 330, spacing: 12, lines: 4) { TrackRowView(feed: feed, card: $0) }
+            Shelf(cards: row.cards, itemWidth: 330, spacing: 12, lines: 4, margin: pageMargin - 8) { TrackRowView(feed: feed, card: $0) }
         }
     }
 }
@@ -90,6 +99,7 @@ private struct Shelf<Card: View>: View {
     let itemWidth: Double
     let spacing: Double
     var lines = 1
+    var margin = pageMargin
     @ViewBuilder let card: (EchoMediaCard) -> Card
 
     @State private var isHovered = false
@@ -103,7 +113,7 @@ private struct Shelf<Card: View>: View {
 
     var body: some View {
         let columns = columns
-        let visible = max(1, Int((width - pageMargin * 2 + spacing) / (itemWidth + spacing)))
+        let visible = max(1, Int((width - margin * 2 + spacing) / (itemWidth + spacing)))
         let last = max(0, columns.count - visible)
         let current = min(column ?? 0, last)
         ScrollView(.horizontal) {
@@ -117,7 +127,7 @@ private struct Shelf<Card: View>: View {
             }
             .scrollTargetLayout()
         }
-        .contentMargins(.horizontal, pageMargin, for: .scrollContent)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollPosition(id: $column, anchor: .leading)
         .scrollIndicators(.never)
@@ -151,25 +161,30 @@ private struct Shelf<Card: View>: View {
 }
 
 private struct TrackRowView: View {
-    static let height = 52.0
-
     @Environment(PlayerModel.self) private var player
     @State private var isHovered = false
     let feed: FeedModel
     let card: EchoMediaCard
+    var style = TrackStyle.artwork
+    var position = 0
 
     private var isCurrent: Bool { card.trackKey != nil && card.trackKey == player.trackKey }
+    private var isNumbered: Bool { style != .artwork }
 
     var body: some View {
         Button { feed.play(card) } label: {
             HStack(spacing: 10) {
-                ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.symbol, maxPixels: 96)
-                    .overlay { if isHovered || isCurrent { PlayBadge(isCurrent: isCurrent, isHovered: isHovered) } }
-                    .frame(width: 40, height: 40)
-                    .clipShape(.rect(cornerRadius: 5))
+                if isNumbered {
+                    number.frame(width: 28)
+                } else {
+                    ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.kind.symbol, maxPixels: 96)
+                        .overlay { if isHovered || isCurrent { PlayBadge(isCurrent: isCurrent, isHovered: isHovered) } }
+                        .frame(width: 40, height: 40)
+                        .clipShape(.rect(cornerRadius: 5))
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(card.title).foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    if let subtitle = card.subtitle {
+                    if let subtitle = card.subtitle, style != .numbered(artist: subtitle) {
                         Text(subtitle).font(.callout).foregroundStyle(.secondary)
                     }
                 }
@@ -180,20 +195,55 @@ private struct TrackRowView: View {
                 }
             }
             .padding(.horizontal, 8)
-            .frame(height: Self.height)
-            .background(isHovered ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
+            .frame(height: isNumbered ? 44 : 52)
+            .background(background, in: .rect(cornerRadius: 8))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(!card.isPlayable)
         .onHover { isHovered = $0 }
+        .contextMenu { TrackMenuItems(feed: feed, card: card) }
         .accessibilityLabel(card.accessibilityName)
+    }
+
+    /// Album rows alternate, since they have no artwork to tell them apart.
+    private var background: AnyShapeStyle {
+        if isHovered { return AnyShapeStyle(.quaternary) }
+        return isNumbered && position % 2 == 1 ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear)
+    }
+
+    @ViewBuilder private var number: some View {
+        if isCurrent && !isHovered {
+            Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tint)
+        } else if isHovered {
+            Image(systemName: "play.fill")
+        } else {
+            Text("\(card.trackNumber?.intValue ?? position)").monospacedDigit().foregroundStyle(.secondary)
+        }
     }
 }
 
-/// Clicking plays it. Albums, artists and playlists get their own pages later.
+private struct TrackMenuItems: View {
+    let feed: FeedModel
+    let card: EchoMediaCard
+
+    var body: some View {
+        Button("Play", systemImage: "play") { feed.play(card) }.disabled(!card.isPlayable)
+        if card.kind == .track {
+            Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { feed.playNext(card) }
+                .disabled(!card.isPlayable)
+            Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { feed.addToQueue(card) }
+                .disabled(!card.isPlayable)
+            Divider()
+            PageLinks(album: card.albumLink, artists: card.artistLinks)
+        }
+    }
+}
+
+/// Opens albums, artists and playlists, and plays tracks and radios.
 private struct MediaCardView: View {
     @Environment(PlayerModel.self) private var player
+    @Environment(NavigationModel.self) private var navigation
     @State private var isHovered = false
     let feed: FeedModel
     let card: EchoMediaCard
@@ -203,20 +253,14 @@ private struct MediaCardView: View {
     private var shape: AnyShape { isArtist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 10)) }
 
     var body: some View {
-        Button { feed.play(card) } label: {
+        Button {
+            if let page = card.page { navigation.open(page) } else { feed.play(card) }
+        } label: {
             VStack(alignment: isArtist ? .center : .leading, spacing: 2) {
-                ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.symbol, maxPixels: 400)
+                ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.kind.symbol, maxPixels: 400)
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(shape)
                     .overlay { shape.stroke(.primary.opacity(0.1), lineWidth: 0.5) }
-                    .overlay(alignment: isArtist ? .center : .bottomLeading) {
-                        if isHovered || isCurrent {
-                            Image(systemName: isCurrent && !isHovered ? "speaker.wave.2.fill" : "play.fill")
-                                .frame(width: 34, height: 34)
-                                .glass(in: .circle)
-                                .padding(8)
-                        }
-                    }
                     .padding(.bottom, 5)
                 Text(card.title)
                     .fontWeight(.medium)
@@ -230,9 +274,30 @@ private struct MediaCardView: View {
         }
         .buttonStyle(.plain)
         .disabled(!card.isPlayable)
+        // Over the button rather than in it, so it can play what the card would open.
+        .overlay(alignment: .top) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay(alignment: isArtist ? .center : .bottomLeading) {
+                    if card.isPlayable, isHovered || isCurrent { playButton }
+                }
+        }
         .onHover { isHovered = $0 }
+        .contextMenu { TrackMenuItems(feed: feed, card: card) }
         .help(card.title)
         .accessibilityLabel(card.accessibilityName)
+    }
+
+    private var playButton: some View {
+        Button { feed.play(card) } label: {
+            Image(systemName: isCurrent && !isHovered ? "speaker.wave.2.fill" : "play.fill")
+                .frame(width: 34, height: 34)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glass(in: .circle, isInteractive: true)
+        .padding(8)
+        .accessibilityLabel("Play \(card.title)")
     }
 }
 
@@ -269,7 +334,7 @@ private struct CategoryTile: View {
                 .padding(14)
                 Spacer(minLength: 0)
                 if card.artworkUri != nil {
-                    ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.symbol, maxPixels: 160)
+                    ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.kind.symbol, maxPixels: 160)
                         .frame(width: 76)
                 }
             }
@@ -293,9 +358,9 @@ private struct CategoryTile: View {
     }
 }
 
-private extension EchoMediaCard {
+extension EchoCardKind {
     var symbol: String {
-        switch kind {
+        switch self {
         case .album: "square.stack"
         case .artist: "music.mic"
         case .playlist: "music.note.list"
@@ -304,6 +369,8 @@ private extension EchoMediaCard {
         default: "music.note"
         }
     }
+}
 
+private extension EchoMediaCard {
     var accessibilityName: String { [title, subtitle].compactMap(\.self).joined(separator: ", ") }
 }

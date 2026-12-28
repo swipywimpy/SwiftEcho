@@ -34,23 +34,7 @@ struct FeedView: View {
         .navigationTitle(title)
         .hidesToolbarTitle()
         .softTopEdge()
-        .toolbar {
-            // Without a title, nothing else pushes the filter to the trailing edge.
-            if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
-            ToolbarItem(placement: .primaryAction) {
-                if let state = feed.state, state.canFilter {
-                    TextField(
-                        "Filter",
-                        text: Binding(get: { state.filterText }, set: { feed.setFilterText($0) }),
-                        prompt: Text("Filter")
-                    )
-                    .onSubmit { feed.submitFilter() }
-                    .textFieldStyle(.plain)
-                    .padding(.horizontal, 10)
-                    .frame(width: 180)
-                }
-            }
-        }
+        .toolbar { FilterField(feed: feed) }
     }
 
     private var header: some View {
@@ -106,6 +90,28 @@ struct FeedView: View {
     }
 }
 
+struct FilterField: ToolbarContent {
+    let feed: FeedModel
+
+    var body: some ToolbarContent {
+        // Without a title, nothing else pushes the filter to the trailing edge.
+        if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
+        ToolbarItem(placement: .primaryAction) {
+            if let state = feed.state, state.canFilter {
+                TextField(
+                    "Filter",
+                    text: Binding(get: { state.filterText }, set: { feed.setFilterText($0) }),
+                    prompt: Text("Filter")
+                )
+                .onSubmit { feed.submitFilter() }
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 10)
+                .frame(width: 180)
+            }
+        }
+    }
+}
+
 /// Stands in for the offline extension's Compose banner, which SwiftUI can't show.
 private struct MusicFolderPrompt: View {
     @Environment(PlayerModel.self) private var player
@@ -134,7 +140,7 @@ private struct MusicFolderPrompt: View {
     }
 }
 
-private struct TabStrip: View {
+struct TabStrip: View {
     let feed: FeedModel
     let state: EchoFeedState
 
@@ -165,12 +171,13 @@ private struct TabStrip: View {
     }
 }
 
-private struct FeedRows: View {
+struct FeedRows: View {
     let feed: FeedModel
     let state: EchoFeedState
+    var trackStyle = TrackStyle.artwork
 
     var body: some View {
-        ForEach(state.rows, id: \.id) { FeedRowView(feed: feed, row: $0) }
+        ForEach(state.rows, id: \.id) { FeedRowView(feed: feed, row: $0, trackStyle: trackStyle) }
         footer
     }
 

@@ -17,13 +17,13 @@ import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
 import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
 import dev.brahmkshatriya.echo.app.ui.main.HomeViewModel
 import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
+import dev.brahmkshatriya.echo.app.ui.media.MediaViewModel
 import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
 import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
 import dev.brahmkshatriya.echo.offline.OfflineLibraryController
 import dev.brahmkshatriya.echo.offline.offlineBuiltInExtension
 import dev.brahmkshatriya.echo.offline.source.NativeLocalMusicSource
 import dev.brahmkshatriya.echo.models.Capability
-import dev.brahmkshatriya.echo.models.ImageSource
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -105,6 +105,8 @@ class EchoMac(resourceRoot: String, dataName: String) {
 
     private fun playerState(): EchoPlayerState {
         val media = session.currentMedia
+        // Files opened directly have no extension, so there is no page to go to.
+        val extensionId = media?.extensionId?.takeIf { runtime.extensions.get(it) != null }
         return EchoPlayerState(
             entryId = session.currentEntryId,
             hasMedia = media != null,
@@ -112,8 +114,12 @@ class EchoMac(resourceRoot: String, dataName: String) {
             artist = media?.artist.orEmpty(),
             album = media?.album.orEmpty(),
             artworkUri = media?.artworkUri,
-            artworkHeaders = (media?.sourceTrack?.cover as? ImageSource.Url)?.headers.orEmpty(),
+            artworkHeaders = media?.sourceTrack?.cover.displayHeaders(),
             trackKey = media?.sourceTrack?.let { trackKey(media.extensionId.orEmpty(), it) },
+            albumLink = extensionId?.let { id -> media.sourceTrack?.album?.let { mediaLink(id, it) } },
+            artistLinks = extensionId?.let { id ->
+                media.sourceTrack?.artists.orEmpty().mapNotNull { mediaLink(id, it) }
+            }.orEmpty(),
             isPlaying = session.isPlaying,
             isLoading = session.isLoading,
             canGoNext = session.nextEntryId() != null,
@@ -169,6 +175,16 @@ class EchoMac(resourceRoot: String, dataName: String) {
         viewModels.put(key, viewModel)
         return EchoFeed(runtime, scope, FeedPageModel(runtime.extensions, viewModel, link)) {
             // Replacing a stored view model clears the old one.
+            viewModels.put(key, ClosedFeed())
+        }
+    }
+
+    /** Opens an album, artist or playlist. Call [EchoMediaPage.close] when it leaves the screen. */
+    fun openMedia(link: EchoMediaLink): EchoMediaPage {
+        val key = "media:${nextFeedId++}"
+        val viewModel = MediaViewModel(runtime.extensions, link.extensionId, link.item, initiallyLoaded = false)
+        viewModels.put(key, viewModel)
+        return EchoMediaPage(runtime, scope, viewModel, link.extensionId) {
             viewModels.put(key, ClosedFeed())
         }
     }

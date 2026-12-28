@@ -122,7 +122,7 @@ private class FeedRowBuilder(
     private fun looseCard(index: Int): EchoMediaCard {
         val item = (items[index] as StandardFeedItem.Media).item
         val tracks = if (state.buttons.showPlayAndShuffle) state.extractedTracks else null
-        return mediaCard(index, item, CardQueue(tracks, state.extractedTrackIndexByItemIndex[index], source))
+        return mediaCard(index, item, CardQueue(tracks, state.extractedTrackIndexByItemIndex[index], source, isWholeFeed = true))
     }
 
     private fun mediaCard(index: Int, item: MediaItem, queue: CardQueue): EchoMediaCard {
@@ -140,11 +140,15 @@ private class FeedRowBuilder(
             subtitle = formatMediaSubtitle(item, omitDuration = true),
             duration = formatDurationMs(track?.durationMs),
             artworkUri = item.cover.displayUri(),
-            artworkHeaders = (item.cover as? ImageSource.Url)?.headers.orEmpty(),
+            artworkHeaders = item.cover.displayHeaders(),
             colorHex = null,
             isPlayable = track == null || track.playability == Playability.Playable,
             trackKey = track?.let { trackKey(extensionId, it) },
+            trackNumber = track?.albumOrderNumber,
             link = null,
+            page = if (item is Track || item is Radio) null else mediaLink(extensionId, item),
+            albumLink = track?.album?.let { mediaLink(extensionId, it) },
+            artistLinks = track?.artists.orEmpty().mapNotNull { mediaLink(extensionId, it) },
             item = item,
             queue = queue.takeIf { track != null },
         )
@@ -157,11 +161,15 @@ private class FeedRowBuilder(
         subtitle = category.subtitle?.takeIf { it.isNotBlank() },
         duration = null,
         artworkUri = category.image.displayUri(),
-        artworkHeaders = (category.image as? ImageSource.Url)?.headers.orEmpty(),
+        artworkHeaders = category.image.displayHeaders(),
         colorHex = category.backgroundColor,
         isPlayable = false,
         trackKey = null,
+        trackNumber = null,
         link = category.feed?.let { link(it, category.title, category.subtitle) },
+        page = null,
+        albumLink = null,
+        artistLinks = emptyList(),
         item = null,
         queue = null,
     )
@@ -180,8 +188,10 @@ private class FeedRowBuilder(
     }
 }
 
-private fun ImageSource?.displayUri(): String? = when (this) {
+internal fun ImageSource?.displayUri(): String? = when (this) {
     is ImageSource.Url -> url
     is ImageSource.Uri -> uri
     else -> null
 }
+
+internal fun ImageSource?.displayHeaders(): Map<String, String> = (this as? ImageSource.Url)?.headers.orEmpty()

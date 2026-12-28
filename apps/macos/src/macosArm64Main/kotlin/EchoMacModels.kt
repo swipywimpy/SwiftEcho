@@ -11,6 +11,8 @@ data class EchoPlayerState(
     val artworkHeaders: Map<String, String>,
     /** Matches [EchoMediaCard.trackKey] for the track that is loaded. */
     val trackKey: String?,
+    val albumLink: EchoMediaLink?,
+    val artistLinks: List<EchoMediaLink>,
     val isPlaying: Boolean,
     val isLoading: Boolean,
     val canGoNext: Boolean,

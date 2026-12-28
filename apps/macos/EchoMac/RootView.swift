@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct RootView: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
+    /// Where the pages are, so the floating player can centre itself over them.
+    @State private var detailFrame = CGRect.zero
 
     var body: some View {
         @Bindable var player = player
@@ -22,7 +24,21 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
         } detail: {
             DetailView()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("window")) } action: { detailFrame = $0 }
         }
+        .coordinateSpace(.named("window"))
+        // One player above everything, so it stays put while pages change beneath it.
+        .overlay(alignment: .bottomLeading) {
+            if player.hasMedia, !navigation.showsPlayer {
+                MiniPlayerView()
+                    .frame(width: detailFrame.width)
+                    .offset(x: detailFrame.minX)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.35), value: navigation.showsPlayer)
+        .animation(.smooth(duration: 0.35), value: player.hasMedia)
+        .onChange(of: player.selectedSource) { navigation.closeOpenedPages() }
         .frame(minWidth: 760, minHeight: 500)
         .dropDestination(for: URL.self) { urls, _ in
             player.open(urls)
@@ -87,11 +103,13 @@ private struct DetailView: View {
         @Bindable var player = player
         NavigationStack(path: $navigation.path) {
             RouteView(route: navigation.route)
-                .miniPlayerBar()
+                .clearsMiniPlayer()
                 .navigationDestination(for: Destination.self) { destination in
                     switch destination {
                     case .feed(let link):
-                        FeedView(feed: navigation.feed(for: link), title: link.title).miniPlayerBar()
+                        FeedView(feed: navigation.feed(for: link), title: link.title).clearsMiniPlayer()
+                    case .media(let link):
+                        MediaPageView(page: navigation.page(for: link), title: link.title).clearsMiniPlayer()
                     case .player:
                         NowPlayingView()
                     }

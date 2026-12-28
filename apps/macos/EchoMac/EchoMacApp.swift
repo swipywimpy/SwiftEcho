@@ -70,9 +70,9 @@ struct PlayerCommands: Commands {
             Button("Add Music Folder…") { player.isChoosingFolder = true }
         }
         CommandGroup(before: .sidebar) {
-            Button("Refresh") { navigation.currentFeed?.refresh() }
+            Button("Refresh") { navigation.refresh() }
                 .keyboardShortcut("r")
-                .disabled(navigation.currentFeed == nil)
+                .disabled(!navigation.canRefresh)
             Picker("Extension", selection: Bindable(player).selectedSource) {
                 ForEach(player.sources, id: \.id) { Text($0.name).tag($0.id) }
             }
