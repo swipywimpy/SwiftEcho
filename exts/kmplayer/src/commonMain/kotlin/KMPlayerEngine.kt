@@ -153,6 +153,8 @@ class KMPlayerDeck internal constructor(
         customHeaders = kmCapabilities.customHeaders,
         maxVolume = kmCapabilities.maxVolume,
         prefersLargeAnalyzerFft = backendKind == KMBackendKind.HtmlMedia,
+        // AVPlayer's position is published by a periodic observer that only runs during playback.
+        reportsPausedSeeks = backendKind != KMBackendKind.AvFoundation,
     )
     override val state: StateFlow<PlayerDeckState> = _state.asStateFlow()
     override val events: SharedFlow<PlayerDeckEvent> = _events.asSharedFlow()

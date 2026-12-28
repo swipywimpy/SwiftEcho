@@ -783,6 +783,11 @@ class PlaybackEngine(
                     if (timeline.deferredSeekMs == deferred) timeline.cancelPendingSeek()
                     break
                 }
+                if (!deck.player.capabilities.reportsPausedSeeks) {
+                    // Nothing will confirm this seek until playback starts, so hold the target until then.
+                    timeline.beginSeek(target.toFloat())
+                    break
+                }
                 val result = awaitRestorePosition(deck, target)
                 if (result?.status == PlayerMediaStatus.Error) {
                     throw IllegalStateException(

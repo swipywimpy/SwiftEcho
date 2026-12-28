@@ -71,6 +71,8 @@ data class PlayerEngineCapabilities(
     val customHeaders: Boolean = true,
     val maxVolume: Double = 1000.0,
     val prefersLargeAnalyzerFft: Boolean = false,
+    /** Whether [PlayerDeck.state] reports the new position after a seek made while paused. */
+    val reportsPausedSeeks: Boolean = true,
 )
 
 data class PlayerDeckConfig(
