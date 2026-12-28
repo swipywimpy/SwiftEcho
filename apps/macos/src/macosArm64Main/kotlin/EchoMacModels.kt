@@ -51,15 +51,6 @@ data class EchoPlaybackError(
     val details: String,
 )
 
-data class EchoExtensionInfo(
-    val id: String,
-    val name: String,
-    val version: String,
-    val runtime: String,
-    val isLoaded: Boolean,
-    val status: String,
-)
-
 /** Handle returned by every `observe…` call. Cancelling stops further callbacks. */
 class EchoSubscription internal constructor(private val onCancel: () -> Unit) {
     fun cancel() = onCancel()

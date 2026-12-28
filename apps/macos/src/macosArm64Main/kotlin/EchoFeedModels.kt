@@ -16,11 +16,13 @@ data class EchoSource(
 
 /** The folders the built-in local library reads. */
 data class EchoMusicFolders(
-    val hasFolders: Boolean,
+    val folders: List<EchoMusicFolder>,
     val isScanning: Boolean,
     val scannedFiles: Int,
     val totalFiles: Int,
 )
+
+data class EchoMusicFolder(val id: String, val name: String, val path: String)
 
 data class EchoTab(val id: String, val title: String)
 

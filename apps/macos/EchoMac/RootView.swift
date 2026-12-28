@@ -88,6 +88,7 @@ struct RootView: View {
                 if case .success(let urls) = result { urls.forEach(player.addExtension) }
             }
         }
+        .showsExtensionMessages(at: .top)
         .alert(
             player.error?.header ?? "",
             isPresented: Binding(
@@ -106,6 +107,8 @@ struct RootView: View {
 /// Sits at the foot of the sidebar, where Music keeps the account.
 private struct SourcePicker: View {
     @Environment(PlayerModel.self) private var player
+    @Environment(NavigationModel.self) private var navigation
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         @Bindable var player = player
@@ -116,6 +119,11 @@ private struct SourcePicker: View {
             .pickerStyle(.inline)
             Divider()
             Button("Add Extension…", systemImage: "plus") { player.isChoosingExtension = true }
+            Button("Manage Extensions…", systemImage: "gearshape") {
+                player.extensions.selection = player.selectedSource
+                navigation.settingsTab = .extensions
+                openSettings()
+            }
         } label: {
             Label(
                 player.pendingExtensions > 0

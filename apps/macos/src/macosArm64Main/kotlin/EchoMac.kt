@@ -6,8 +6,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import dev.brahmkshatriya.echo.app.extensions.EchoAppRuntime
-import dev.brahmkshatriya.echo.app.extensions.ExtensionLoadState
-import dev.brahmkshatriya.echo.app.extensions.ManagedExtension
 import dev.brahmkshatriya.echo.app.platform.createPlaybackComponent
 import dev.brahmkshatriya.echo.app.playback.QueueMainTab
 import dev.brahmkshatriya.echo.app.playback.RepeatMode
@@ -20,6 +18,7 @@ import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
 import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
 import dev.brahmkshatriya.echo.app.ui.media.MediaViewModel
 import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
+import dev.brahmkshatriya.echo.offline.MusicRoot
 import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
 import dev.brahmkshatriya.echo.offline.OfflineLibraryController
 import dev.brahmkshatriya.echo.offline.offlineBuiltInExtension
@@ -37,6 +36,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSHomeDirectory
+import platform.Foundation.NSURL
 import platform.posix.setenv
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -94,9 +94,6 @@ class EchoMac(resourceRoot: String, dataName: String) {
             onChange,
         )
 
-    fun observeExtensions(onChange: (List<EchoExtensionInfo>) -> Unit): EchoSubscription =
-        observe({ runtime.extensions.extensions.map { it.toInfo() } }, onChange)
-
     private fun <T> observe(read: () -> T, onChange: (T) -> Unit): EchoSubscription {
         val job = scope.launch {
             snapshotFlow(read).distinctUntilChanged().collect { onChange(it) }
@@ -146,6 +143,10 @@ class EchoMac(resourceRoot: String, dataName: String) {
     }
 
     // endregion
+
+    val settings = EchoSettings(runtime, scope)
+
+    val extensions = EchoExtensions(runtime, scope, ::selectSource)
 
     val lyrics: EchoLyrics by lazy { EchoLyrics(runtime, scope) }
 
@@ -273,7 +274,7 @@ class EchoMac(resourceRoot: String, dataName: String) {
             offline.filterNotNull()
                 .flatMapLatest { controller ->
                     combine(controller.roots, controller.scanState) { roots, scan ->
-                        EchoMusicFolders(roots.isNotEmpty(), scan.isScanning, scan.scannedFiles, scan.totalFiles)
+                        EchoMusicFolders(roots.map { it.toFolder() }, scan.isScanning, scan.scannedFiles, scan.totalFiles)
                     }
                 }
                 .distinctUntilChanged()
@@ -298,6 +299,25 @@ class EchoMac(resourceRoot: String, dataName: String) {
             }
         }
     }
+
+    /** Takes a folder out of the local library. The files stay where they are. */
+    fun removeMusicFolder(id: String) {
+        scope.launch {
+            try {
+                offline.filterNotNull().first().removeRoot(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                session.reportError(
+                    "Could not remove the music folder", e,
+                    entryId = null, extensionId = OFFLINE_EXTENSION_ID, header = "Library Error",
+                )
+            }
+        }
+    }
+
+    private fun MusicRoot.toFolder() =
+        EchoMusicFolder(id, label, NSURL.URLWithString(uri)?.path ?: uri)
 
     // endregion
 
@@ -375,18 +395,3 @@ class EchoMac(resourceRoot: String, dataName: String) {
         }
     }
 }
-
-private fun ManagedExtension.toInfo() = EchoExtensionInfo(
-    id = id,
-    name = name,
-    version = version,
-    runtime = runtime.name,
-    isLoaded = state is ExtensionLoadState.Loaded,
-    status = when (val current = state) {
-        ExtensionLoadState.Unloaded -> "Unloaded"
-        ExtensionLoadState.Loading -> "Loading"
-        ExtensionLoadState.Loaded -> "Loaded"
-        ExtensionLoadState.Disabled -> "Disabled"
-        is ExtensionLoadState.Error -> current.message
-    },
-)

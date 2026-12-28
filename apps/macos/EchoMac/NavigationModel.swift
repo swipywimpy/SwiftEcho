@@ -41,6 +41,7 @@ final class NavigationModel {
     private var paths: [MainRoute: [Destination]] = [:]
     /// Shows beside the full player, or floats over the pages.
     private(set) var panel: PanelKind?
+    var settingsTab = SettingsTab.general
 
     @ObservationIgnored private let player: PlayerModel
     @ObservationIgnored private var feeds: [EchoFeedLink: FeedModel] = [:]

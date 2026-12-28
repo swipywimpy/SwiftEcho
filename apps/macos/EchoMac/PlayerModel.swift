@@ -52,6 +52,8 @@ final class PlayerModel {
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
     @ObservationIgnored private(set) lazy var home = FeedModel(engine.home)
     @ObservationIgnored private(set) lazy var library = FeedModel(engine.library)
+    @ObservationIgnored let settings: SettingsModel
+    @ObservationIgnored let extensions: ExtensionsModel
     @ObservationIgnored private(set) lazy var search = SearchModel(engine.search)
 
     init() {
@@ -62,6 +64,8 @@ final class PlayerModel {
             resourceRoot: resources + "/compose-resources",
             dataName: Bundle.main.bundleIdentifier ?? "dev.brahmkshatriya.echo.mac"
         )
+        settings = SettingsModel(engine.settings)
+        extensions = ExtensionsModel(engine.extensions)
         subscriptions = [
             engine.observePlayer { [weak self] state in
                 MainActor.assumeIsolated { self?.apply(state) }
@@ -128,6 +132,7 @@ final class PlayerModel {
     }
 
     func addMusicFolder(_ url: URL) { engine.addMusicFolder(path: url.path(percentEncoded: false)) }
+    func removeMusicFolder(_ folder: EchoMusicFolder) { engine.removeMusicFolder(id: folder.id) }
     func openMedia(_ link: EchoMediaLink) -> MediaPageModel { MediaPageModel(engine.openMedia(link: link)) }
     func openFeed(_ link: EchoFeedLink) -> FeedModel { FeedModel(engine.openFeed(link: link)) }
 
@@ -170,6 +175,8 @@ final class PlayerModel {
         lyricsSubscription?.cancel()
         subscriptions.forEach { $0.cancel() }
         subscriptions = []
+        settings.close()
+        extensions.close()
         engine.shutdown(onFinished: onFinished)
     }
 

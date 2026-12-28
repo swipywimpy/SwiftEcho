@@ -68,7 +68,7 @@ struct FeedView: View {
 
     @ViewBuilder private func message(_ state: EchoFeedState) -> some View {
         if state.errorTitle == nil, showsLocalLibrary, let folders = player.musicFolders,
-           !folders.hasFolders || folders.isScanning {
+           folders.folders.isEmpty || folders.isScanning {
             MusicFolderPrompt(folders: folders)
         } else if let error = state.errorTitle {
             ContentUnavailableView {

@@ -3,16 +3,28 @@ import SwiftUI
 
 @main
 struct EchoMacApp: App {
+    static let mainWindow = "main"
+
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @AppStorage(AppPreference.showsMenuBarPlayer) private var showsMenuBarPlayer = true
 
     var body: some Scene {
-        Window("Echo", id: "main") {
+        Window("Echo", id: Self.mainWindow) {
             RootView()
                 .environment(delegate.player)
                 .environment(delegate.navigation)
         }
         .defaultSize(width: 1180, height: 760)
         .commands { PlayerCommands(player: delegate.player, navigation: delegate.navigation) }
+        Settings {
+            SettingsView()
+                .environment(delegate.player)
+                .environment(delegate.navigation)
+        }
+        MenuBarExtra("Echo", systemImage: "music.note", isInserted: $showsMenuBarPlayer) {
+            MenuBarPlayer().environment(delegate.player)
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
@@ -21,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let player = PlayerModel()
     private(set) lazy var navigation = NavigationModel(player: player)
 
+    func applicationWillFinishLaunching(_ notification: Notification) { AppPreference.registerDefaults() }
+
     /// Unlike `onOpenURL`, this gets files opened together in one call, so they form one queue.
     func application(_ application: NSApplication, open urls: [URL]) {
         player.open(urls)
@@ -28,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Menu shortcuts run before text fields see a key, so give Space and ⌘ with an arrow back while typing.
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Appearance.saved.apply()
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
             let isPlaybackKey = switch event.specialKey {
@@ -48,14 +63,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         player.setAppInForeground(false)
     }
 
+    /// With a player in the menu bar, there is still something to come back to.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        !UserDefaults.standard.bool(forKey: AppPreference.showsMenuBarPlayer)
     }
 
     /// The engine saves the playback position and stops its helper processes before we quit.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         player.shutdown { sender.reply(toApplicationShouldTerminate: true) }
         return .terminateLater
+    }
+}
+
+/// A view, because only views can open Settings.
+private struct AddLinkButton: View {
+    @Environment(\.openSettings) private var openSettings
+    let player: PlayerModel
+    let navigation: NavigationModel
+
+    var body: some View {
+        Button("Add Extension From Link…") {
+            navigation.settingsTab = .extensions
+            player.extensions.isAddingLink = true
+            openSettings()
+        }
     }
 }
 
@@ -69,6 +100,7 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut("o")
             Button("Add Music Folder…") { player.isChoosingFolder = true }
             Button("Add Extension…") { player.isChoosingExtension = true }
+            AddLinkButton(player: player, navigation: navigation)
         }
         CommandGroup(after: .textEditing) {
             Button("Search") { navigation.startSearch() }.keyboardShortcut("f")
