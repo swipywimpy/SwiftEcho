@@ -7,10 +7,10 @@ struct EchoMacApp: App {
 
     var body: some Scene {
         Window("Echo", id: "main") {
-            PlayerView()
+            RootView()
                 .environment(delegate.player)
         }
-        .defaultSize(width: 420, height: 640)
+        .defaultSize(width: 960, height: 640)
         .commands { PlayerCommands(player: delegate.player) }
     }
 }
@@ -62,6 +62,12 @@ struct PlayerCommands: Commands {
             Button("Previous") { player.previous() }
                 .keyboardShortcut(.leftArrow)
                 .disabled(!player.canGoPrevious)
+            Divider()
+            Button(player.isExpanded ? "Hide Full Player" : "Show Full Player") {
+                player.isExpanded.toggle()
+            }
+            .keyboardShortcut("f", modifiers: [.command, .shift])
+            .disabled(!player.hasMedia)
         }
     }
 }

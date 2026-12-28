@@ -1,57 +1,14 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
-struct PlayerView: View {
-    @Environment(PlayerModel.self) private var player
-
-    var body: some View {
-        @Bindable var player = player
-        Group {
-            if player.hasMedia {
-                NowPlayingView()
-            } else {
-                ContentUnavailableView {
-                    Label("Nothing Playing", systemImage: "music.note")
-                } description: {
-                    Text("Open an audio file, or drop one here.")
-                } actions: {
-                    Button("Open Audio…") { player.isChoosingFiles = true }
-                }
-            }
-        }
-        .frame(minWidth: 320, minHeight: 480)
-        .dropDestination(for: URL.self) { urls, _ in
-            player.open(urls)
-            return !urls.isEmpty
-        }
-        .fileImporter(
-            isPresented: $player.isChoosingFiles,
-            allowedContentTypes: [.audio],
-            allowsMultipleSelection: true
-        ) { result in
-            if case .success(let urls) = result { player.open(urls) }
-        }
-        .alert(
-            player.error?.header ?? "",
-            isPresented: Binding(
-                get: { player.error != nil },
-                set: { if !$0 { player.dismissError() } }
-            ),
-            presenting: player.error
-        ) { _ in
-            Button("OK") { player.dismissError() }
-        } message: { error in
-            Text(error.message)
-        }
-    }
-}
-
-private struct NowPlayingView: View {
+/// The full player.
+struct NowPlayingView: View {
     @Environment(PlayerModel.self) private var player
 
     var body: some View {
         VStack(spacing: 20) {
             ArtworkView(image: player.artwork)
+                .frame(maxWidth: 420, maxHeight: 420)
+                .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
             VStack(spacing: 4) {
                 Text(player.title)
                     .font(.title2.weight(.semibold))
@@ -64,15 +21,17 @@ private struct NowPlayingView: View {
             }
             .lineLimit(1)
             .truncationMode(.tail)
-            SeekBar()
+            SeekBar().frame(maxWidth: 420)
             TransportControls()
         }
         .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-private struct ArtworkView: View {
+struct ArtworkView: View {
     let image: NSImage?
+    var cornerRadius = 12.0
 
     var body: some View {
         Color.clear
@@ -87,46 +46,67 @@ private struct ArtworkView: View {
                         .fill(.quaternary)
                         .overlay {
                             Image(systemName: "music.note")
-                                .font(.system(size: 64))
+                                .resizable()
+                                .scaledToFit()
+                                .padding(cornerRadius)
+                                .frame(maxWidth: 88)
                                 .foregroundStyle(.secondary)
                         }
                 }
             }
-            .clipShape(.rect(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+            .clipShape(.rect(cornerRadius: cornerRadius))
             .accessibilityLabel("Artwork")
     }
 }
 
-private struct SeekBar: View {
+struct SeekBar: View {
     @Environment(PlayerModel.self) private var player
+    /// Puts the times beside the slider instead of under it.
+    var isCompact = false
     /// Set while dragging, so engine updates do not move the thumb under the pointer.
     @State private var scrubMs: Double?
 
     private var position: Double { min(scrubMs ?? player.positionMs, player.durationMs) }
 
     var body: some View {
-        VStack(spacing: 2) {
-            Slider(
-                value: Binding(get: { position }, set: { scrubMs = $0 }),
-                in: 0...max(player.durationMs, 1)
-            ) { editing in
-                if !editing, let target = scrubMs {
-                    player.seek(toMs: target)
-                    scrubMs = nil
+        Group {
+            if isCompact {
+                HStack(spacing: 8) {
+                    elapsed
+                    slider
+                    total
+                }
+            } else {
+                VStack(spacing: 2) {
+                    slider
+                    HStack {
+                        elapsed
+                        Spacer()
+                        total
+                    }
                 }
             }
-            .controlSize(.small)
-            .disabled(player.durationMs <= 0)
-            .accessibilityLabel("Position")
-            HStack {
-                Text(formatted(position))
-                Spacer()
-                Text(formatted(player.durationMs))
-            }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
         }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.secondary)
+    }
+
+    private var elapsed: some View { Text(formatted(position)).fixedSize() }
+    private var total: some View { Text(formatted(player.durationMs)).fixedSize() }
+
+    private var slider: some View {
+        Slider(
+            value: Binding(get: { position }, set: { scrubMs = $0 }),
+            in: 0...max(player.durationMs, 1)
+        ) { editing in
+            if !editing, let target = scrubMs {
+                player.seek(toMs: target)
+                scrubMs = nil
+            }
+        }
+        .controlSize(.small)
+        .disabled(player.durationMs <= 0)
+        .accessibilityLabel("Position")
     }
 
     private func formatted(_ milliseconds: Double) -> String {
@@ -137,26 +117,29 @@ private struct SeekBar: View {
     }
 }
 
-private struct TransportControls: View {
+struct TransportControls: View {
     @Environment(PlayerModel.self) private var player
+    var isCompact = false
 
     var body: some View {
-        HStack(spacing: 32) {
+        HStack(spacing: isCompact ? 14 : 32) {
             Button("Previous", systemImage: "backward.fill") { player.previous() }
-                .font(.title2)
+                .font(isCompact ? .body : .title2)
                 .disabled(!player.canGoPrevious)
             Button(
                 player.isPlaying ? "Pause" : "Play",
                 systemImage: player.isPlaying ? "pause.circle.fill" : "play.circle.fill"
             ) { player.togglePlayPause() }
-                .font(.system(size: 48))
+                .font(.system(size: isCompact ? 30 : 48))
                 .overlay {
                     if player.isLoading {
-                        ProgressView().controlSize(.small).offset(y: 38)
+                        ProgressView()
+                            .controlSize(isCompact ? .mini : .small)
+                            .offset(y: isCompact ? 22 : 38)
                     }
                 }
             Button("Next", systemImage: "forward.fill") { player.next() }
-                .font(.title2)
+                .font(isCompact ? .body : .title2)
                 .disabled(!player.canGoNext)
         }
         .labelStyle(.iconOnly)

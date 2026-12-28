@@ -19,6 +19,7 @@ final class PlayerModel {
     private(set) var durationMs = 0.0
     private(set) var error: PlayerError?
     var isChoosingFiles = false
+    var isExpanded = false
 
     struct PlayerError: Identifiable {
         let id: Int64
