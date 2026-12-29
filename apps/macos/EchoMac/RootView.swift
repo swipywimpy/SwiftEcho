@@ -12,7 +12,8 @@ struct RootView: View {
     var body: some View {
         @Bindable var player = player
         @Bindable var navigation = navigation
-        NavigationSplitView {
+        // Always there, as in Music: once dragged shut, nothing would bring the sidebar back.
+        NavigationSplitView(columnVisibility: .constant(.all)) {
             List(selection: $navigation.selection) {
                 ForEach(MainRoute.allCases) { route in
                     Label {
