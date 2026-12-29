@@ -19,21 +19,22 @@ struct SidePanel: View {
 
 /// The panel that floats over the pages, above the player bar.
 struct FloatingPanel: View {
+    @Environment(\.colorScheme) private var colorScheme
     let kind: PanelKind
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 18)
+        let isDark = colorScheme == .dark
         SidePanel(kind: kind)
             .frame(width: 330)
             .frame(maxHeight: .infinity)
             .background {
                 shape.fill(.ultraThickMaterial)
-                shape.fill(.black.opacity(0.25))
+                shape.fill(isDark ? .black.opacity(0.25) : .white.opacity(0.5))
             }
             .clipShape(shape)
-            .overlay { shape.stroke(.white.opacity(0.12), lineWidth: 0.5) }
-            .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
-            .environment(\.colorScheme, .dark)
+            .overlay { shape.stroke(.primary.opacity(0.12), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(isDark ? 0.35 : 0.18), radius: 24, y: 8)
     }
 }
 

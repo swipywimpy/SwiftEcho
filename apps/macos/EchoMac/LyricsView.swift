@@ -249,7 +249,9 @@ private struct SungTextRenderer: TextRenderer {
             }
         }
         if glow > 0 {
-            sung.addFilter(.shadow(color: .white.opacity(0.55 * glow), radius: bounds.height * 0.16))
+            // Dark text has no light to give off, so it gets a faint shade instead.
+            let color: Color = context.environment.colorScheme == .dark ? .white.opacity(0.55) : .black.opacity(0.2)
+            sung.addFilter(.shadow(color: color.opacity(glow), radius: bounds.height * 0.16))
         }
         sung.draw(run)
     }
