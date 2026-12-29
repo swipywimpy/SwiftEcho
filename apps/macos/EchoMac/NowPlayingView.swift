@@ -53,16 +53,21 @@ struct NowPlayingView: View {
                 }
                 .font(.system(size: 17))
             }
+            // Sits nearer the bar than the artwork.
+            .padding(.top, 10)
+            .padding(.bottom, -8)
             SeekBar().frame(maxWidth: 440)
-            HStack(spacing: 18) {
-                ShuffleButton()
-                TransportControls()
-                RepeatButton()
+            VStack(spacing: 12) {
+                HStack(spacing: 18) {
+                    ShuffleButton()
+                    TransportControls()
+                    RepeatButton()
+                }
+                .padding(.horizontal, 24)
+                .frame(height: 76)
+                .clearGlass(in: .capsule)
+                if let quality = player.audioQuality { AudioQualityMenu(quality: quality) }
             }
-            .padding(.horizontal, 24)
-            .frame(height: 76)
-            .clearGlass(in: .capsule)
-            if let quality = player.audioQuality { AudioQualityMenu(quality: quality) }
             HStack(spacing: 16) {
                 PanelButton(kind: .lyrics)
                 VolumeSlider()
