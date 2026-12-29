@@ -31,7 +31,7 @@ struct RootView: View {
             .focused($isSidebarFocused)
             .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
-            .toolbar(removing: navigation.showsPlayer ? .sidebarToggle : nil)
+            .toolbar(removing: .sidebarToggle)
         } detail: {
             DetailView()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("window")) } action: { detailFrame = $0 }
