@@ -191,7 +191,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-3.0. Echo by Shivam Brahmkshatriya and contributors.";
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.brahmkshatriya.echo.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.swipywimpy.swiftecho;
 				PRODUCT_MODULE_NAME = EchoMacApp;
 				PRODUCT_NAME = SwiftEcho;
 			};
@@ -209,7 +209,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-3.0. Echo by Shivam Brahmkshatriya and contributors.";
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.brahmkshatriya.echo.mac;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.swipywimpy.swiftecho;
 				PRODUCT_MODULE_NAME = EchoMacApp;
 				PRODUCT_NAME = SwiftEcho;
 			};

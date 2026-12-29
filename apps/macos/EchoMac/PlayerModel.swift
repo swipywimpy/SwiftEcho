@@ -65,7 +65,7 @@ final class PlayerModel {
         }
         engine = EchoMac(
             resourceRoot: resources + "/compose-resources",
-            dataName: Bundle.main.bundleIdentifier ?? "dev.brahmkshatriya.echo.mac"
+            dataName: Bundle.main.bundleIdentifier ?? "dev.swipywimpy.swiftecho"
         )
         settings = SettingsModel(engine.settings)
         extensions = ExtensionsModel(engine.extensions)
