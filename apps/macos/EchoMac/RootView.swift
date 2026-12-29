@@ -82,10 +82,10 @@ struct RootView: View {
             // Time for the panel's content to be laid out first.
             if navigation.showsDockedPanel { try? await Task.sleep(for: .milliseconds(30)) }
             // The full player covers it first.
-            if navigation.showsPlayer { try? await Task.sleep(for: .milliseconds(550)) }
+            if navigation.showsPlayer { try? await Task.sleep(for: .milliseconds(350)) }
             if !Task.isCancelled { navigation.isDockedPanelOpen = navigation.showsDockedPanel }
         }
-        .animation(.smooth(duration: 0.5), value: navigation.showsPlayer)
+        .animation(.smooth(duration: 0.3), value: navigation.showsPlayer)
         // Arrow keys would change the page underneath.
         .onChange(of: navigation.showsPlayer) { isSidebarFocused = !navigation.showsPlayer }
         .animation(.smooth(duration: 0.35), value: player.hasMedia)
