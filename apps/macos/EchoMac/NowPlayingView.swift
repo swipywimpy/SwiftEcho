@@ -168,7 +168,7 @@ private struct AudioQualityMenu: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(PillButtonStyle())
+        .buttonStyle(GlassPillButtonStyle())
         .fixedSize()
         .help("Audio Quality")
         .accessibilityLabel("Audio Quality, \(quality.label)")
@@ -184,15 +184,16 @@ private struct AudioQualityMenu: View {
     }
 }
 
-private struct PillButtonStyle: ButtonStyle {
+private struct GlassPillButtonStyle: ButtonStyle {
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.callout.weight(.medium).monospacedDigit())
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .background(.primary.opacity(isHovered ? 0.2 : 0.12), in: .capsule)
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .background(.primary.opacity(isHovered ? 0.12 : 0), in: .capsule)
+            .clearGlass(in: .capsule)
             .contentShape(.capsule)
             .onHover { isHovered = $0 }
             .animation(.easeOut(duration: 0.15), value: isHovered)
