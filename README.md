@@ -1,33 +1,32 @@
 # SwiftEcho
 
-A native macOS music player built on [Echo](https://github.com/brahmkshatriya/echo). It keeps Echo's engine and its
-extensions, and replaces the interface with one written in SwiftUI.
+A native macOS music player built on [Echo](https://github.com/brahmkshatriya/echo). Keeping Echo's engine and its
+extension compatibility, and replaces the interface with one written in SwiftUI.
 
-SwiftEcho is not an official Echo app. Please report its problems here, not to Echo's developers.
+SwiftEcho is not an official Echo app. Please report its problems [here](https://github.com/swipywimpy/SwiftEcho/issues), not to Echo's developers.
+
+# ! Video does not work yet, and neither do extensions that draw their own interface !
 
 ## What it does
 
-- Plays music from Echo extensions and from folders and files on your Mac
+- Plays music from Echo's extensions, from folders, and from local files
 - Home, Search and Library, with album, artist and playlist pages
-- Lyrics, word by word where an extension offers them, and a queue you can rearrange
+- Word by word lyrics (if extension offers them), and a queue you can rearrange
 - A full-window player in four styles
-- Controls in the menu bar
-
-Video does not work yet, and neither do extensions that draw their own interface. SwiftEcho comes without any
-streaming extensions: add them from a file, a link or a shortcode.
 
 ## Install
 
-You need a Mac with Apple silicon and macOS 14 or later.
+You'll need a Mac with Apple silicon and macOS 14 or later.
 
 1. Download the `.dmg` from [Releases](https://github.com/swipywimpy/SwiftEcho/releases/latest), open it and drag
    SwiftEcho to Applications.
-2. Open SwiftEcho. macOS says that it can't check the app, because it isn't notarized by Apple. Close that message.
-3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway**. You only do this once per version.
+2. Open SwiftEcho. When macOS says that it can't check the app, close that message.
+3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.
 
-After an update, macOS may ask for your login password so SwiftEcho can read the sign-ins it saved in your keychain.
+SwiftEcho comes without any streaming extensions: add them from a file, a link or a shortcode.
+After an update, macOS may show warning that it can't check the app or ask for your login password so SwiftEcho can read the sign-ins it saved in your keychain.
 
-SwiftEcho asks GitHub once a day whether there is a new version. You can turn that off in Settings → General.
+SwiftEcho asks GitHub once a day whether there is a new version. You can turn it off in Settings → General.
 
 ## Build
 
@@ -51,4 +50,4 @@ The interface is in `apps/macos/EchoMac`, and the Kotlin code that connects it t
 
 SwiftEcho is free software under the [GPL-3.0](LICENSE), as is Echo.
 
-Echo is by Shivam Brahmkshatriya and contributors. SwiftEcho is by swipywimpy and Claude.
+Echo by Shivam Brahmkshatriya and contributors. SwiftEcho by swipywimpy (and honourable mention Claude).
