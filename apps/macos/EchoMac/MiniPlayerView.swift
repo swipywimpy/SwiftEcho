@@ -74,7 +74,7 @@ struct MiniPlayerView: View {
                 ArtworkView(image: player.artwork, cornerRadius: 4)
                     .frame(width: 34, height: 34)
                     .overlay {
-                        if isCenterHovered {
+                        if isCenterHovered, !isScrubbing {
                             RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.45))
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.system(size: 12, weight: .bold))
@@ -95,11 +95,22 @@ struct MiniPlayerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             TrackMenu()
         }
-        // Skipping through the song takes the whole space, as in Music.
-        .blur(radius: isScrubbing ? 8 : 0)
-        .opacity(isScrubbing ? 0 : 1)
-        .allowsHitTesting(!isScrubbing)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // While skipping, only a blurred trace is left behind the times, as in Music.
+        .blur(radius: isScrubbing ? 3.5 : 0)
+        .mask {
+            LinearGradient(
+                stops: [
+                    .init(color: .black, location: 0.28),
+                    .init(color: isScrubbing ? .clear : .black, location: 0.5),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            // Leaves room for the blur.
+            .padding(.horizontal, -12)
+        }
+        .opacity(isScrubbing ? 0.45 : 1)
+        .allowsHitTesting(!isScrubbing)
         // Runs along the foot of the bar, from the artwork to the menu.
         .overlay(alignment: .bottom) { 
             SeekBar(style: isScrubbing ? .scrubbing : isCenterHovered ? .inline : .line, isScrubbing: $isScrubbing)

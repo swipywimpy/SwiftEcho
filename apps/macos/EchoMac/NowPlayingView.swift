@@ -221,7 +221,7 @@ struct SeekBar: View {
                     }
                 }
             } else {
-                slider(height: style == .scrubbing ? 5 : style == .inline ? 4 : 2)
+                slider(height: style == .scrubbing ? 6 : style == .inline ? 4 : 2)
                     // Constant, so the bar does not jump when it thickens.
                     .frame(height: 14)
                     .overlay(alignment: .topTrailing) {
@@ -242,7 +242,7 @@ struct SeekBar: View {
                                 Spacer()
                                 remaining
                             }
-                            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                            .font(.system(size: 14, weight: .semibold).monospacedDigit())
                             .foregroundStyle(Color.primary)
                             .offset(y: -14)
                             .allowsHitTesting(false)
@@ -312,10 +312,14 @@ private struct LineSlider: View {
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(fill.map { AnyShapeStyle($0.opacity(0.25)) } ?? AnyShapeStyle(.primary.opacity(0.18)))
-                Capsule().fill(fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary.opacity(isActive ? 0.9 : 0.6)))
-                    .frame(width: width * min(max(value, 0), 1))
+                Capsule().fill(fill.map { AnyShapeStyle($0.opacity(0.3)) } ?? AnyShapeStyle(.primary.opacity(0.18)))
+                UnevenRoundedRectangle(
+                    bottomTrailingRadius: fill == nil ? 100 : 0, topTrailingRadius: fill == nil ? 100 : 0
+                )
+                .fill(fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary.opacity(isActive ? 0.9 : 0.6)))
+                .frame(width: width * min(max(value, 0), 1))
             }
+            .clipShape(.capsule)
             .frame(height: isActive ? height + 3 : height)
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
