@@ -118,8 +118,9 @@ struct FullScreenVideo: View {
 struct VideoPicture: NSViewRepresentable {
     @Environment(PlayerModel.self) private var model
     let player: AVPlayer
+    var gravity = AVLayerVideoGravity.resizeAspect
 
-    func makeNSView(context: Context) -> Picture { Picture() }
+    func makeNSView(context: Context) -> Picture { Picture(gravity: gravity) }
 
     func updateNSView(_ view: Picture, context: Context) {
         guard view.picture.player !== player else { return }
@@ -137,9 +138,9 @@ struct VideoPicture: NSViewRepresentable {
         /// Tells the engine that nothing shows the video any more.
         var stopShowing: (() -> Void)? { didSet { oldValue?() } }
 
-        init() {
+        init(gravity: AVLayerVideoGravity) {
             super.init(frame: .zero)
-            picture.videoGravity = .resizeAspect
+            picture.videoGravity = gravity
             // Without this the picture trails behind when the window changes size.
             picture.actions = ["bounds": NSNull(), "position": NSNull()]
             layer = picture
@@ -153,5 +154,37 @@ struct VideoPicture: NSViewRepresentable {
 
         /// SwiftUI handles the clicks.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+}
+
+/// Small copies of what a video shows, to pick colours from.
+@MainActor
+final class VideoSampler {
+    static let width = 96, height = 54
+    private let item: AVPlayerItem
+    private let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferWidthKey as String: width,
+        kCVPixelBufferHeightKey as String: height,
+    ])
+
+    init(_ item: AVPlayerItem) {
+        self.item = item
+        item.add(output)
+    }
+
+    func stop() { item.remove(output) }
+
+    /// The current picture as 0xAARRGGBB pixels. Nil until there is one.
+    func pixels() -> Data? {
+        guard let buffer = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(buffer),
+              CVPixelBufferGetWidth(buffer) == Self.width, CVPixelBufferGetHeight(buffer) == Self.height else { return nil }
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        return (0..<Self.height).reduce(into: Data(capacity: Self.width * Self.height * 4)) { data, row in
+            data.append(Data(bytes: base + row * stride, count: Self.width * 4))
+        }
     }
 }

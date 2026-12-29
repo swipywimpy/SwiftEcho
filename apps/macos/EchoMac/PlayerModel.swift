@@ -36,6 +36,8 @@ final class PlayerModel {
     private(set) var audioQuality: EchoAudioQuality?
     /// Set while what plays has a picture. Extensions don't always say so, which is why the player itself is asked.
     private(set) var video: Video?
+    /// Echo's colours for what the video shows, while `followVideoColors` runs.
+    private(set) var videoColors: CoverColors?
     private(set) var queue: [EchoQueueItem] = []
     /// Nil until lyrics are first shown.
     private(set) var lyrics: EchoLyricsState?
@@ -141,6 +143,28 @@ final class PlayerModel {
                     self?.video = size.width > 0 && size.height > 0 ? Video(player: player, size: size) : nil
                 }
             }
+    }
+
+    /// Looks at the video every other second, until cancelled.
+    func followVideoColors() async {
+        videoColors = nil
+        guard let video, let item = video.player.currentItem else { return }
+        let sampler = VideoSampler(item)
+        defer { sampler.stop() }
+        while !Task.isCancelled {
+            let pixels = sampler.pixels()
+            if let pixels {
+                engine.coverColors(
+                    pixels: pixels, width: Int32(VideoSampler.width), height: Int32(VideoSampler.height)
+                ) { [weak self] colors in
+                    MainActor.assumeIsolated {
+                        if let self, self.video == video, let colors { self.videoColors = CoverColors(colors) }
+                    }
+                }
+            }
+            // The first picture takes a moment to arrive.
+            try? await Task.sleep(for: .seconds(pixels == nil ? 0.2 : 2))
+        }
     }
 
     /// Call the result once the video is off the screen.

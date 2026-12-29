@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// What the full player is painted on, in the style chosen in Settings.
+/// What the full player is painted on, in the style chosen in Settings. A video stands in for the cover.
 struct PlayerBackdrop: View {
     @Environment(PlayerModel.self) private var player
     @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.blur
 
-    private var colors: CoverColors { player.coverColors ?? player.plainColors }
+    private var colors: CoverColors { player.videoColors ?? player.coverColors ?? player.plainColors }
 
     var body: some View {
         ZStack {
@@ -18,7 +18,11 @@ struct PlayerBackdrop: View {
         }
         .clipped()
         .animation(.easeInOut(duration: 0.6), value: player.artwork)
-        .animation(.easeInOut(duration: 0.6), value: colors)
+        .animation(.easeInOut(duration: 0.6), value: player.video)
+        .animation(.easeInOut(duration: player.videoColors == nil ? 0.6 : 1.5), value: colors)
+        .task(id: VideoColorsID(video: player.video, style: style)) {
+            if style == .colorful || style == .shader { await player.followVideoColors() }
+        }
         .accessibilityHidden(true)
     }
 
@@ -27,7 +31,11 @@ struct PlayerBackdrop: View {
     private var blur: some View {
         Self.surface
             .overlay {
-                if let artwork = player.artwork {
+                if let video = player.video {
+                    VideoPicture(player: video.player, gravity: .resizeAspectFill)
+                        .blur(radius: 80, opaque: true)
+                        .saturation(1.3)
+                } else if let artwork = player.artwork {
                     Image(nsImage: artwork)
                         .resizable()
                         .scaledToFill()
@@ -37,6 +45,11 @@ struct PlayerBackdrop: View {
             }
             .overlay(.black.opacity(0.45))
     }
+}
+
+private struct VideoColorsID: Equatable {
+    let video: PlayerModel.Video?
+    let style: PlayerStyle
 }
 
 /// One small player for each style, in the app's orange.
