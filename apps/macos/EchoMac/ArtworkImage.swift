@@ -14,7 +14,8 @@ final class ArtworkLoader: Sendable {
     func image(_ uri: String, headers: [String: String], maxPixels: Int) async -> NSImage? {
         if let image = cached(uri, maxPixels: maxPixels) { return image }
         guard let url = URL(string: uri), let image = await Self.load(url, headers, maxPixels) else { return nil }
-        cache.images.setObject(image, forKey: "\(maxPixels):\(uri)" as NSString)
+        let bytes = Int(image.size.width * image.size.height) * 4
+        cache.images.setObject(image, forKey: "\(maxPixels):\(uri)" as NSString, cost: bytes)
         return image
     }
 
@@ -42,7 +43,11 @@ final class ArtworkLoader: Sendable {
     /// `NSCache` is safe to use from any thread.
     private final class Cache: @unchecked Sendable {
         let images = NSCache<NSString, NSImage>()
-        init() { images.countLimit = 500 }
+        init() {
+            images.countLimit = 500
+            // Large covers take 4 MB each.
+            images.totalCostLimit = 160 << 20
+        }
     }
 }
 

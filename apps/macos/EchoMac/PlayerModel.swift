@@ -130,12 +130,7 @@ final class PlayerModel {
     func cycleRepeatMode() { engine.cycleRepeatMode() }
     func toggleLike() { engine.toggleLike() }
     func startRadio() { engine.startTrackRadio() }
-    func copyLink() {
-        engine.fetchTrackUrl { url in
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(url, forType: .string)
-        }
-    }
+    func copyLink() { engine.fetchTrackUrl(onUrl: NSPasteboard.copy) }
     func selectAudioQuality(_ id: String) { engine.selectAudioQuality(id: id) }
     func selectAutoAudioQuality() { engine.selectAutoAudioQuality() }
     func setVolume(_ volume: Double) { engine.setVolume(volume: Float(volume)) }
@@ -278,6 +273,13 @@ extension Color {
     init(argb: Int32) {
         func channel(_ shift: Int32) -> Double { Double((argb >> shift) & 0xFF) / 255 }
         self.init(red: channel(16), green: channel(8), blue: channel(0))
+    }
+}
+
+extension NSPasteboard {
+    static func copy(_ text: String) {
+        general.clearContents()
+        general.setString(text, forType: .string)
     }
 }
 

@@ -70,7 +70,6 @@ data class EchoPlaybackError(
     val id: Long,
     val header: String,
     val title: String,
-    val details: String,
 )
 
 /** Handle returned by every `observe…` call. Cancelling stops further callbacks. */

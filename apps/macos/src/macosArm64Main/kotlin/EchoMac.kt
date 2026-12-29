@@ -3,7 +3,6 @@
 package dev.brahmkshatriya.echo.mac
 
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import dev.brahmkshatriya.echo.app.extensions.EchoAppRuntime
 import dev.brahmkshatriya.echo.app.platform.createPlaybackComponent
@@ -132,9 +131,7 @@ class EchoMac(resourceRoot: String, dataName: String) {
     fun observeErrors(onChange: (List<EchoPlaybackError>) -> Unit): EchoSubscription =
         observe(
             {
-                session.pendingErrors.map {
-                    EchoPlaybackError(it.id, it.header, it.title, it.details)
-                }
+                session.pendingErrors.map { EchoPlaybackError(it.id, it.header, it.title) }
             },
             onChange,
         )

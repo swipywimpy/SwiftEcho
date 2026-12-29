@@ -32,7 +32,6 @@ class EchoFeedState internal constructor(
     val selectedTabId: String?,
     val rows: List<EchoFeedRow>,
     val isLoading: Boolean,
-    val isRefreshing: Boolean,
     val isAppending: Boolean,
     val canLoadMore: Boolean,
     val canPlayAll: Boolean,

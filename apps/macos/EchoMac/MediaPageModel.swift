@@ -29,13 +29,7 @@ final class MediaPageModel {
     func toggleFollow() { page.toggleFollow() }
     func startRadio() { page.startRadio() }
     func refresh() { page.refresh() }
-
-    func copyLink() {
-        page.fetchShareUrl { url in
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(url, forType: .string)
-        }
-    }
+    func copyLink() { page.fetchShareUrl(onUrl: NSPasteboard.copy) }
 
     func close() {
         subscription?.cancel()

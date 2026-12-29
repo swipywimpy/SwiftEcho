@@ -40,7 +40,7 @@ extension View {
         }
     }
 
-    func fadesTop(over height: Double, from start: Double = 0) -> some View {
+    private func fadesTop(over height: Double, from start: Double) -> some View {
         mask {
             VStack(spacing: 0) {
                 LinearGradient(

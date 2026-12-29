@@ -240,7 +240,6 @@ private fun FeedSnapshot.toFeedState(): EchoFeedState {
         selectedTabId = state.selectedTab?.id,
         rows = rows,
         isLoading = isLoading,
-        isRefreshing = state.isRefreshing,
         isAppending = state.isAppending || state.isLoadingAllForTransform,
         canLoadMore = state.nextCursor != null && state.appendError == null,
         canPlayAll = state.buttons.showPlayAndShuffle && rows.isNotEmpty(),

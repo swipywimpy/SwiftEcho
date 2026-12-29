@@ -119,7 +119,7 @@ struct MiniPlayerView: View {
         .opacity(isScrubbing ? 0.45 : 1)
         .allowsHitTesting(!isScrubbing)
         // Runs along the foot of the bar, from the artwork to the menu.
-        .overlay(alignment: .bottom) { 
+        .overlay(alignment: .bottom) {
             SeekBar(style: isScrubbing ? .scrubbing : .line, isScrubbing: $isScrubbing)
         }
         .animation(.smooth(duration: 0.2), value: isScrubbing)
