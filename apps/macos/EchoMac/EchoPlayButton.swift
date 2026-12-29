@@ -70,7 +70,8 @@ private struct EchoPlayMark: View {
             GlassLook(
                 shape: EchoFill(stage: stage, ring: ring),
                 // Has no notches, whose light would run inwards and cut the flower into petals.
-                core: EchoFill(stage: min(stage, 1), ring: ring)
+                core: EchoFill(stage: min(stage, 1), ring: ring),
+                clarity: 1 - min(max(stage, 0), 1)
             )
                 .overlay {
                     ZStack {
@@ -92,49 +93,100 @@ private struct EchoPlayMark: View {
 
 /// Coloured glass, drawn by hand: the button sits on real glass, which does not stack, and changes its shape.
 private struct GlassLook<S: Shape>: View {
+    @Environment(\.colorScheme) private var colorScheme
     let shape: S
     /// What the light at the edge leaves clear. Nil for the ring, which is too thin for more than a rim.
     var core: S?
+    /// From the frosted flower at 0 to the clear, deeper square at 1.
+    var clarity = 0.0
 
     var body: some View {
         GeometryReader { proxy in
             let unit = min(proxy.size.width, proxy.size.height) / 52
             shape
-                .fill(.foreground.opacity(0.92))
+                // Light surroundings would only make the colour chalky.
+                .fill(.foreground.opacity(0.92 + (colorScheme == .dark ? -0.14 : 0.06) * clarity))
                 .overlay {
                     if let core {
-                        // The sheen on top, and the light that gathers at the foot.
-                        shape.fill(LinearGradient(
-                            stops: [
-                                .init(color: .white.opacity(0.18), location: 0.05),
-                                .init(color: .clear, location: 0.42),
-                                .init(color: .black.opacity(0.10), location: 0.75),
-                                .init(color: .white.opacity(0.08), location: 0.98),
-                            ],
-                            startPoint: .top, endPoint: .bottom
-                        ))
-                        // Thicker towards the edge, where glass bends the light.
-                        shape.fill(.white.opacity(0.3))
-                            .overlay { core.fill(.black).scaleEffect(0.86).blur(radius: 2 * unit).blendMode(.destinationOut) }
-                            .compositingGroup()
+                        frosted(core, unit: unit).opacity(1 - clarity)
+                        clear(core, unit: unit).opacity(clarity)
                     }
-                    shape.stroke(
-                        LinearGradient(
-                            stops: [
-                                .init(color: .white.opacity(0.95), location: 0.1),
-                                .init(color: .white.opacity(0.2), location: 0.45),
-                                .init(color: .white.opacity(0.15), location: 0.6),
-                                .init(color: .white.opacity(0.7), location: 0.92),
-                            ],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ),
-                        style: StrokeStyle(lineWidth: (core == nil ? 0.9 : 1.3) * unit, lineJoin: .round)
-                    )
+                    rim(unit: unit)
+                        // White would vanish next to a light bar, so there it runs just inside.
+                        .scaleEffect(colorScheme == .dark ? 1 : 1 - 0.07 * clarity)
                 }
                 // Everything stays inside the shape.
                 .clipShape(shape)
-                .shadow(color: .black.opacity(0.22), radius: 2.5 * unit, y: 1.2 * unit)
+                .shadow(color: .black.opacity(0.22 + 0.06 * clarity), radius: (2.5 + clarity) * unit, y: (1.2 + 0.6 * clarity) * unit)
         }
+    }
+
+    @ViewBuilder private func frosted(_ core: S, unit: Double) -> some View {
+        ZStack {
+            // The sheen on top, and the light that gathers at the foot.
+            shape.fill(LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.18), location: 0.05),
+                    .init(color: .clear, location: 0.42),
+                    .init(color: .black.opacity(0.10), location: 0.75),
+                    .init(color: .white.opacity(0.08), location: 0.98),
+                ],
+                startPoint: .top, endPoint: .bottom
+            ))
+            // Thicker towards the edge, where glass bends the light.
+            edge(core, color: .white.opacity(0.3), depth: 0.86, softness: 2 * unit)
+        }
+    }
+
+    @ViewBuilder private func clear(_ core: S, unit: Double) -> some View {
+        ZStack {
+            // Light enters at the top left, and comes out brighter and in full colour at the far corner.
+            shape.fill(LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.10), location: 0),
+                    .init(color: .clear, location: 0.4),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ))
+            shape.fill(RadialGradient(
+                stops: [.init(color: .white.opacity(0.30), location: 0), .init(color: .clear, location: 1)],
+                center: UnitPoint(x: 0.78, y: 0.92), startRadius: 0, endRadius: 30 * unit
+            ))
+            .blendMode(.softLight)
+            // The curved edge is darker where it turns away, then catches what is around it.
+            edge(core, color: .black.opacity(0.20), depth: 0.88, softness: 1.6 * unit)
+            edge(core, color: .white.opacity(0.42), depth: 0.945, softness: 0.7 * unit)
+                .mask(LinearGradient(
+                    stops: [
+                        .init(color: .black, location: 0.08),
+                        .init(color: .black.opacity(0.15), location: 0.42),
+                        .init(color: .black.opacity(0.15), location: 0.6),
+                        .init(color: .black.opacity(0.85), location: 0.95),
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+        }
+    }
+
+    private func edge(_ core: S, color: Color, depth: Double, softness: Double) -> some View {
+        shape.fill(color)
+            .overlay { core.fill(.black).scaleEffect(depth).blur(radius: softness).blendMode(.destinationOut) }
+            .compositingGroup()
+    }
+
+    private func rim(unit: Double) -> some View {
+        shape.stroke(
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.95), location: 0.1),
+                    .init(color: .white.opacity(0.2), location: 0.45),
+                    .init(color: .white.opacity(0.15), location: 0.6),
+                    .init(color: .white.opacity(0.7), location: 0.92),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ),
+            style: StrokeStyle(lineWidth: core == nil ? 0.9 * unit : max(1.3 * unit, 1.9 * clarity), lineJoin: .round)
+        )
     }
 }
 
