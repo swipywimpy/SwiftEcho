@@ -13,7 +13,7 @@ struct LoadErrorView: View {
     var body: some View {
         if let item = player.extensions.installed.first(where: { $0.id == signInExtensionId }) {
             ContentUnavailableView {
-                Label("\(item.name) Sign-In Required", systemImage: "person.crop.circle")
+                Label("\(item.name) Sign-In Required", systemImage: "exclamationmark.triangle")
             } description: {
                 Text(error)
             } actions: {
