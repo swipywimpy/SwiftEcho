@@ -1,12 +1,8 @@
-// EchoKit is static, so the app supplies the libraries its Kotlin dependencies need.
-// build-framework.sh puts SDL3 here, and in the app.
-SDL3_LIB_DIR = $(SRCROOT)/build/sdl3/lib
+// build-framework.sh puts EchoKit here, and in the app together with SDL3.
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks
-OTHER_LDFLAGS = $(inherited) -framework EchoKit -L$(SDL3_LIB_DIR) -lSDL3
+OTHER_LDFLAGS = $(inherited) -framework EchoKit
 FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/build/xcode-frameworks/$(CONFIGURATION)
 
-// Echo's Compose fork defines WindowScope in both its ui and desktop-native libraries. The linker
-// only accepts that while stripping dead code, which is also how Kotlin links Echo's own app.
 DEAD_CODE_STRIPPING = YES
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 

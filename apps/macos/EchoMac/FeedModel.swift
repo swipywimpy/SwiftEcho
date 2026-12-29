@@ -29,6 +29,19 @@ final class FeedModel {
     func addToQueue(_ card: EchoMediaCard) { feed.addToQueue(card: card) }
     func playAll(shuffle: Bool) { feed.playAll(shuffle: shuffle) }
 
+    func canvas(
+        _ row: EchoFeedRow,
+        onHeight: @escaping (Int32) -> Void,
+        onChange: @escaping () -> Void,
+        openMedia: @escaping (EchoMediaLink) -> Void,
+        openFeed: @escaping (EchoFeedLink) -> Void
+    ) -> EchoCanvas {
+        feed.canvas(
+            row: row, onHeight: { onHeight($0.int32Value) }, onChange: onChange,
+            onOpenMedia: openMedia, onOpenFeed: openFeed
+        )
+    }
+
     func close() {
         subscription?.cancel()
         feed.close()

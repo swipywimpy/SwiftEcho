@@ -248,6 +248,9 @@ class EchoFeedCacheRepository internal constructor(
         val db = openDb()
         val now = storageNowMs()
         val normalizedTab = tabId.orEmpty()
+        // Items that draw themselves cannot be saved, so a copy without them is never fresh.
+        val isComplete = items.all { it is StandardFeedItem }
+        val fetchedAt = if (isComplete) now else now - key.scope.freshTtlMs - 1
         val itemsJson = EchoStorageJson.encodeToString(feedItemListSerializer, standardItems)
         val tabsJson = tabs?.let { EchoStorageJson.encodeToString(tabListSerializer, it) }
         val buttonsJson = buttons?.let { EchoStorageJson.encodeToString(FeedButtons.serializer(), it) }
@@ -270,7 +273,7 @@ class EchoFeedCacheRepository internal constructor(
                 "background_json" to backgroundJson
                 "next_cursor" to nextCursor
                 "page_count" to pageCount.coerceAtLeast(1)
-                "fetched_at_ms" to now
+                "fetched_at_ms" to fetchedAt
                 "last_accessed_at_ms" to now
                 "byte_size" to byteSize
             }

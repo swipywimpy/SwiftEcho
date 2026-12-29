@@ -114,7 +114,7 @@ struct RootView: View {
         .background {
             Color.clear.fileImporter(
                 isPresented: $player.isChoosingExtension,
-                allowedContentTypes: [UTType(filenameExtension: PlayerModel.extensionSuffix) ?? .data],
+                allowedContentTypes: PlayerModel.extensionTypes,
                 allowsMultipleSelection: true
             ) { result in
                 if case .success(let urls) = result { urls.forEach(player.addExtension) }

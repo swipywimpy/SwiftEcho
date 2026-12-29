@@ -42,6 +42,10 @@ Then open `apps/macos/EchoMac.xcodeproj` and run it. The first build takes a whi
 - `apps/macos/test.sh` runs the tests.
 - `apps/macos/package.sh` makes the `.dmg`.
 
+Extensions that draw their own interface (`.edylib`) have to be made for SwiftEcho, as the ones for Echo do not fit. After a
+build, make yours with `./gradlew echoPackageMacosArm64 -PechoNativeHostSdk=<this folder>/apps/macos/build/open-framework`.
+SwiftEcho shows what they draw in a feed. They run without the sandbox other extensions have.
+
 The interface is in `apps/macos/EchoMac`, and the Kotlin code that connects it to Echo's engine is in
 `apps/macos/src`. Everything else is Echo, almost unchanged: `client` holds its engine, and the other folders in
 `apps` hold its own apps.

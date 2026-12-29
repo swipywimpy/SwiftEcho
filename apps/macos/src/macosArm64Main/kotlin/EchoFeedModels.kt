@@ -1,5 +1,6 @@
 package dev.brahmkshatriya.echo.mac
 
+import dev.brahmkshatriya.echo.app.extensions.ComposableFeedItem
 import dev.brahmkshatriya.echo.app.playback.QueueSource
 import dev.brahmkshatriya.echo.models.FeedRef
 import dev.brahmkshatriya.echo.models.MediaItem
@@ -58,6 +59,9 @@ enum class EchoRowKind {
 
     /** A title on its own. */
     Header,
+
+    /** Something the extension draws itself, through [EchoFeed.canvas]. */
+    Canvas,
 }
 
 class EchoFeedRow internal constructor(
@@ -68,6 +72,7 @@ class EchoFeedRow internal constructor(
     val isGrid: Boolean,
     val cards: List<EchoMediaCard>,
     val more: EchoFeedLink?,
+    internal val custom: ComposableFeedItem? = null,
 )
 
 enum class EchoCardKind { Track, Album, Artist, Playlist, Radio, Category }

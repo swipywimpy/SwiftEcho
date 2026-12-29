@@ -25,11 +25,13 @@ ditto "$release/DerivedData/Build/Products/Release/SwiftEcho.app" "$app"
 # Leaves out the debugging information, which lists files on this Mac.
 strip -S "$app/Contents/MacOS/SwiftEcho" 2>/dev/null
 codesign --force --sign - "$app/Contents/Frameworks/libSDL3.dylib"
+codesign --force --sign - "$app/Contents/Frameworks/EchoKit.framework"
 codesign --force --sign - "$app"
 
 codesign --verify --deep --strict "$app"
-for binary in "$app/Contents/MacOS/SwiftEcho" "$app/Contents/Frameworks/libSDL3.dylib"; do
-    if otool -L "$binary" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/|@rpath/libSDL3)'; then
+for binary in "$app/Contents/MacOS/SwiftEcho" "$app/Contents/Frameworks/libSDL3.dylib" \
+    "$app/Contents/Frameworks/EchoKit.framework/EchoKit"; do
+    if otool -L "$binary" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/|@rpath/(libSDL3|EchoKit))'; then
         echo "error: $binary needs the libraries above, which other Macs do not have." >&2
         exit 1
     fi

@@ -25,7 +25,7 @@ struct ExtensionsView: View {
         .onChange(of: model.installed.map(\.id)) { selectFirst() }
         .fileImporter(
             isPresented: $isChoosingFile,
-            allowedContentTypes: [UTType(filenameExtension: PlayerModel.extensionSuffix) ?? .data],
+            allowedContentTypes: PlayerModel.extensionTypes,
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result { urls.forEach(player.addExtension) }

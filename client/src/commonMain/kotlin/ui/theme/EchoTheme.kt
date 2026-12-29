@@ -454,7 +454,7 @@ internal fun putCachedThemeColorScheme(key: ThemeColorSchemeCacheKey, scheme: Co
     }
 }
 
-internal fun generateThemeColorScheme(
+fun generateThemeColorScheme(
     generator: AppThemeGenerator,
     seedSource: AppThemeSeedSource,
     customSeedColor: Color,

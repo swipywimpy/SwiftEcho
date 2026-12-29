@@ -68,12 +68,14 @@ class EchoMac(resourceRoot: String, dataName: String) {
         // Both are read lazily by the engine, so they have to be set before the runtime exists.
         setenv("COMPOSE_RESOURCE_ROOT", resourceRoot, 1)
         setenv("ECHO_DESKTOP_DIR_NAME", dataName, 1)
+        // Says which engine this is, so native extensions made for another one are turned down.
+        setenv("ECHO_RUNTIME_LOADER_HOST_MANIFEST", "$resourceRoot/../runtime-loader-host.properties", 1)
     }
 
     /** Null until the offline extension has loaded. */
     private val offline = MutableStateFlow<OfflineLibraryController?>(null)
 
-    private val runtime = EchoAppRuntime.create(
+    internal val runtime = EchoAppRuntime.create(
         playback = createPlaybackComponent(),
         builtInExtensions = listOf(
             kmplayerBuiltInExtension(),

@@ -119,7 +119,7 @@ class EchoExtensions internal constructor(
                 onSuccess = { source ->
                     val store = (source as? EchoResolvedSource.Store)?.store
                     val all = store?.entries ?: (source as EchoResolvedSource.Packages).candidates
-                    // Native packages draw Compose UI, which this app does not show.
+                    // Native packages have to be made for this app, which the ones made for Echo are not.
                     val usable = all.filter { it.runtime == EchoRuntimeKind.Wasm && isAllowed(it.adultContent) }
                     when {
                         usable.isNotEmpty() -> onFinished(EchoFoundExtensions(store, usable, ::found), null)

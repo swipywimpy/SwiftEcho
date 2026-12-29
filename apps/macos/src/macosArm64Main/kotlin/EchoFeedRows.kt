@@ -1,10 +1,12 @@
 package dev.brahmkshatriya.echo.mac
 
+import dev.brahmkshatriya.echo.app.extensions.ComposableFeedItem
 import dev.brahmkshatriya.echo.app.playback.QueueSource
 import dev.brahmkshatriya.echo.app.ui.feed.FeedUiState
 import dev.brahmkshatriya.echo.app.ui.feed.buildTrackIndicesForMediaItems
 import dev.brahmkshatriya.echo.app.ui.feed.formatDurationMs
 import dev.brahmkshatriya.echo.app.ui.feed.formatMediaSubtitle
+import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
 import dev.brahmkshatriya.echo.models.Album
 import dev.brahmkshatriya.echo.models.Artist
 import dev.brahmkshatriya.echo.models.FeedItem
@@ -19,7 +21,6 @@ import dev.brahmkshatriya.echo.models.Track
 
 /**
  * Flattens a feed into rows. Neighbouring loose items become one row, as in the Compose app.
- * Items that draw their own Compose UI are left out.
  */
 internal fun buildFeedRows(state: FeedUiState, extensionId: String, source: QueueSource): List<EchoFeedRow> =
     FeedRowBuilder(state, extensionId, source).build()
@@ -69,6 +70,13 @@ private class FeedRowBuilder(
                     addRow(
                         index, item.id, EchoRowKind.Categories, isGrid = true,
                         cards = (index until end).map { categoryCard(it, items[it] as StandardFeedItem.Category) },
+                    )
+                }
+                // SwiftEcho says on its own what the offline extension's banner does.
+                is ComposableFeedItem -> if (extensionId != OFFLINE_EXTENSION_ID) {
+                    rows += EchoFeedRow(
+                        id = "$index:${item.id}", kind = EchoRowKind.Canvas, title = "", subtitle = null,
+                        isGrid = false, cards = emptyList(), more = null, custom = item,
                     )
                 }
                 else -> Unit

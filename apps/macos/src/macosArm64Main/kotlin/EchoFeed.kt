@@ -106,6 +106,24 @@ class EchoFeed internal constructor(
         }
     }
 
+    /** Shows a [EchoRowKind.Canvas] row. [onHeight] says how tall it wants to be, and [onChange] when to draw again. */
+    fun canvas(
+        row: EchoFeedRow,
+        onHeight: (Int) -> Unit,
+        onChange: () -> Unit,
+        onOpenMedia: (EchoMediaLink) -> Unit,
+        onOpenFeed: (EchoFeedLink) -> Unit,
+    ): EchoCanvas {
+        val snapshot = model.snapshot()
+        val extensionId = snapshot.extensionId.orEmpty()
+        val source = snapshot.source
+        return EchoCanvas(
+            runtime, scope, row, extensionId,
+            play = { if (source != null) runtime.playbackBridge.playTrack(extensionId, it, source.title, source) },
+            onHeight, onChange, onOpenMedia, onOpenFeed,
+        )
+    }
+
     /** Stops loading. The feed must not be used afterwards. */
     fun close() = onClose()
 

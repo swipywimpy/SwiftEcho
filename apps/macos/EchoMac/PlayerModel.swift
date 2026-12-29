@@ -4,6 +4,7 @@ import Combine
 import EchoKit
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Mirrors the engine's player state for SwiftUI. The engine delivers every callback on the main thread.
 @MainActor
@@ -177,7 +178,7 @@ final class PlayerModel {
     /// Plays audio and video files and adds extension packages.
     func open(_ urls: [URL]) {
         let files = urls.filter(\.isFileURL)
-        let packages = files.filter { $0.pathExtension.lowercased() == Self.extensionSuffix }
+        let packages = files.filter { Self.extensionSuffixes.contains($0.pathExtension.lowercased()) }
         packages.forEach(addExtension)
         let paths = files.filter { !packages.contains($0) }.map { $0.path(percentEncoded: false) }
         if paths.isEmpty, !packages.isEmpty { return }
@@ -206,8 +207,9 @@ final class PlayerModel {
         get { sources.first(where: \.isSelected)?.id ?? "" }
         set { engine.selectSource(id: newValue) }
     }
-    /// The sandboxed kind. Native packages can draw Compose UI, which this app does not show.
-    static let extensionSuffix = "ewasm"
+    /// The sandboxed kind, and the native kind for Macs, which can draw its own interface.
+    nonisolated static let extensionSuffixes = ["ewasm", "edylib"]
+    static let extensionTypes = extensionSuffixes.compactMap { UTType(filenameExtension: $0) }
 
     func addExtension(_ url: URL) {
         pendingExtensions += 1

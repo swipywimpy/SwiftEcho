@@ -21,32 +21,34 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
 
-case "$CONFIGURATION" in
-    Release*) variant=Release ;;
-    *) variant=Debug ;;
-esac
 sh "$module/prepare-sdl3.sh"
-lower="$(printf '%s' "$variant" | tr '[:upper:]' '[:lower:]')"
 
+# Echo's libraries only have to be prepared once, which takes several minutes.
 ./gradlew --console=plain \
-    ":apps:macos:link${variant}FrameworkMacosArm64" \
+    :apps:macos:runtimeLoaderNativeBuildMacosArm64 \
     :apps:macos:macosArm64AggregateResources
+/usr/bin/python3 "$module/link-framework.py"
 
 frameworks="$module/build/xcode-frameworks/$CONFIGURATION"
 mkdir -p "$frameworks"
-rsync -a --delete \
-    "$module/build/bin/macosArm64/${lower}Framework/EchoKit.framework" "$frameworks/"
+rsync -a --delete "$module/build/open-framework/EchoKit.framework" "$frameworks/"
 
 libraries="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
 mkdir -p "$libraries"
 cp "$module/build/sdl3/lib/libSDL3.dylib" "$libraries/"
 codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$libraries/libSDL3.dylib"
+rsync -a --delete "$frameworks/EchoKit.framework" "$libraries/"
+# Only its own names go. Extensions need the visible ones.
+strip -S -x "$libraries/EchoKit.framework/Versions/A/EchoKit"
+codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$libraries/EchoKit.framework"
 
 # Everyone who gets the app also gets the licenses it comes under.
 app_resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 mkdir -p "$app_resources"
 cp LICENSE "$app_resources/LICENSE.txt"
 cp "$module/build/sdl3/LICENSE.txt" "$app_resources/SDL3-LICENSE.txt"
+
+cp "$module/build/open-framework/runtime-loader-host.properties" "$app_resources/"
 
 resources="$app_resources/compose-resources"
 mkdir -p "$resources"

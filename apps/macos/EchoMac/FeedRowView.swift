@@ -34,6 +34,7 @@ struct FeedRowView: View {
         case .shelf:
             let showsSubtitle = !repeatsHeader
             cards(minWidth: 150, maxWidth: 210) { MediaCardView(feed: feed, card: $0, showsSubtitle: showsSubtitle) }
+        case .canvas: ExtensionCanvas(feed: feed, row: row)
         default: EmptyView()
         }
     }
