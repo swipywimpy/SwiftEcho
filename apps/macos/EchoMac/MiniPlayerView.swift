@@ -35,6 +35,7 @@ struct MiniPlayerView: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
     @State private var isCenterHovered = false
+    @State private var isScrubbing = false
 
     var body: some View {
         HStack(spacing: 9) {
@@ -94,9 +95,16 @@ struct MiniPlayerView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             TrackMenu()
         }
+        // Skipping through the song takes the whole space, as in Music.
+        .blur(radius: isScrubbing ? 8 : 0)
+        .opacity(isScrubbing ? 0 : 1)
+        .allowsHitTesting(!isScrubbing)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Runs along the foot of the bar, from the artwork to the menu.
-        .overlay(alignment: .bottom) { SeekBar(style: isCenterHovered ? .inline : .line) }
+        .overlay(alignment: .bottom) { 
+            SeekBar(style: isScrubbing ? .scrubbing : isCenterHovered ? .inline : .line, isScrubbing: $isScrubbing)
+        }
+        .animation(.smooth(duration: 0.2), value: isScrubbing)
         .contentShape(.rect)
         .onHover { hovering in withAnimation(.smooth(duration: 0.2)) { isCenterHovered = hovering } }
     }

@@ -195,10 +195,15 @@ struct SeekBar: View {
         case line
         /// A thicker line, with the times above its end.
         case inline
+        /// A thick line, with the times above both ends.
+        case scrubbing
     }
 
     @Environment(PlayerModel.self) private var player
+    @Environment(\.colorScheme) private var colorScheme
     var style = Style.full
+    /// Whether the song is being skipped through.
+    var isScrubbing = Binding.constant(false)
     /// Set while dragging, so engine updates do not move the bar under the pointer.
     @State private var scrubMs: Double?
 
@@ -216,7 +221,7 @@ struct SeekBar: View {
                     }
                 }
             } else {
-                slider(height: style == .inline ? 4 : 2)
+                slider(height: style == .scrubbing ? 5 : style == .inline ? 4 : 2)
                     // Constant, so the bar does not jump when it thickens.
                     .frame(height: 14)
                     .overlay(alignment: .topTrailing) {
@@ -230,6 +235,20 @@ struct SeekBar: View {
                             .allowsHitTesting(false)
                         }
                     }
+                    .overlay {
+                        if style == .scrubbing {
+                            HStack {
+                                elapsed
+                                Spacer()
+                                remaining
+                            }
+                            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(Color.primary)
+                            .offset(y: -14)
+                            .allowsHitTesting(false)
+                        }
+                    }
+                    .offset(y: style == .scrubbing ? -6 : 0)
             }
         }
         .font(.caption.monospacedDigit())
@@ -243,10 +262,12 @@ struct SeekBar: View {
         LineSlider(
             value: player.durationMs > 0 ? position / player.durationMs : 0,
             label: "Position",
-            height: height
+            height: height,
+            fill: colorScheme == .dark ? .white : .black
         ) { fraction, isFinal in
             let target = fraction * player.durationMs
             scrubMs = isFinal ? nil : target
+            isScrubbing.wrappedValue = !isFinal
             if isFinal { player.seek(toMs: target) }
         }
         .disabled(player.durationMs <= 0)
@@ -279,6 +300,8 @@ private struct LineSlider: View {
     let value: Double
     let label: LocalizedStringKey
     let height: Double
+    /// Fixed, as glass dims the system's own colours.
+    var fill: Color?
     let onChange: (_ value: Double, _ isFinal: Bool) -> Void
 
     @State private var isHovered = false
@@ -289,8 +312,9 @@ private struct LineSlider: View {
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(.primary.opacity(0.18))
-                Capsule().fill(.primary.opacity(isActive ? 0.9 : 0.6)).frame(width: width * min(max(value, 0), 1))
+                Capsule().fill(fill.map { AnyShapeStyle($0.opacity(0.25)) } ?? AnyShapeStyle(.primary.opacity(0.18)))
+                Capsule().fill(fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary.opacity(isActive ? 0.9 : 0.6)))
+                    .frame(width: width * min(max(value, 0), 1))
             }
             .frame(height: isActive ? height + 3 : height)
             .frame(maxHeight: .infinity)
