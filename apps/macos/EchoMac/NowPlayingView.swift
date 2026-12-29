@@ -263,7 +263,7 @@ struct SeekBar: View {
             value: player.durationMs > 0 ? position / player.durationMs : 0,
             label: "Position",
             height: height,
-            fill: colorScheme == .dark ? .white : .black
+            fill: style == .full ? nil : colorScheme == .dark ? .white : .black
         ) { fraction, isFinal in
             let target = fraction * player.durationMs
             scrubMs = isFinal ? nil : target
@@ -300,7 +300,7 @@ private struct LineSlider: View {
     let value: Double
     let label: LocalizedStringKey
     let height: Double
-    /// Fixed, as glass dims the system's own colours.
+    /// For the mini player, whose glass dims the system's own colours.
     var fill: Color?
     let onChange: (_ value: Double, _ isFinal: Bool) -> Void
 
