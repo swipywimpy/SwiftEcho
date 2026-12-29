@@ -1,5 +1,7 @@
 // EchoKit is static, so the app supplies the libraries its Kotlin dependencies need.
-SDL3_LIB_DIR = /opt/homebrew/opt/sdl3/lib
+// build-framework.sh puts SDL3 here, and in the app.
+SDL3_LIB_DIR = $(SRCROOT)/build/sdl3/lib
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks
 OTHER_LDFLAGS = $(inherited) -framework EchoKit -L$(SDL3_LIB_DIR) -lSDL3
 FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/build/xcode-frameworks/$(CONFIGURATION)
 

@@ -113,7 +113,7 @@ class EchoLyrics internal constructor(
     }
 }
 
-private fun Lyrics.toLines(): List<EchoLyricLine> = when (this) {
+internal fun Lyrics.toLines(): List<EchoLyricLine> = when (this) {
     is Lyrics.Simple -> text.trim().lines().map {
         EchoLyricLine(0.0, it.trim(), emptyList(), null, null, isTrailing = false)
     }

@@ -18,6 +18,8 @@ kotlin {
             isStatic = true
             binaryOption("bundleId", "dev.brahmkshatriya.echo.EchoKit")
         }
+        // Tests are programs of their own, so they need SDL3 too. test.sh gets it first.
+        binaries.getTest("debug").linkerOpts("-L$projectDir/build/sdl3/lib", "-lSDL3", "-rpath", "$projectDir/build/sdl3/lib")
     }
 
     sourceSets {
@@ -28,6 +30,9 @@ kotlin {
             implementation(projects.exts.kmplayer)
             implementation(projects.exts.offline)
             implementation(libs.compose.native.desktop)
+        }
+        macosArm64Test.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }
