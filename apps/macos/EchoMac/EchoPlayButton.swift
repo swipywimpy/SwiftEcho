@@ -58,14 +58,16 @@ private struct EchoPlayMark: View {
     }
 
     // Dark on light looks heavier than light on dark, so there the ring is finer.
-    private var ringWeight: Double { colorScheme == .dark ? 1 : 0.65 }
-    private var ringOpacity: Double { colorScheme == .dark ? 1 : 0.8 }
+    private var ringWeight: Double { colorScheme == .dark ? 1 : 0.75 }
     private var targetStage: Double { isPressed ? 1 : isPlaying ? 0 : 2 }
     private var targetRing: Double { isPlaying && !isLoading ? 0 : 1 }
 
     var body: some View {
         ZStack {
-            EchoRing(stage: stage, ring: ring, weight: ringWeight).opacity(isLoading ? 0.33 : ringOpacity)
+            TintedGlass(shape: EchoRing(stage: stage, ring: ring, weight: ringWeight))
+                // In light mode the glass spreads past its shape, which shows on something this thin.
+                .mask { EchoRing(stage: stage, ring: ring, weight: colorScheme == .dark ? 1.5 : ringWeight) }
+                .opacity(isLoading ? 0.33 : 1)
             if isLoading {
                 TimelineView(.animation) { context in
                     let arc = LoadingArc(at: context.date)
