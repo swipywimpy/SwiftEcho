@@ -166,12 +166,15 @@ abstract class ExtensionFeedScreenViewModel internal constructor(
 
 class HomeViewModel(
     extensionComponent: ExtensionComponent,
+    browseTabs: BrowseTabMove? = null,
 ) : ExtensionFeedScreenViewModel(
     extensionComponent = extensionComponent,
     requiredCapability = Capability.HomeFeed,
     invalidationScope = ExtensionEvent.FeedInvalidated.Scope.Home,
     cacheScope = FeedCacheScope.Home,
-    cacheFeedId = "home",
-    tabsLoader = { homeTabs() },
-    pageLoader = { tab, cursor -> homePage(tab = tab, cursor = cursor) },
+    cacheFeedId = if (browseTabs == null) "home" else "home+browse",
+    tabsLoader = { browseTabs?.homeTabs(this) ?: homeTabs() },
+    pageLoader = { tab, cursor ->
+        browseTabs?.homePage(this, tab, cursor) ?: homePage(tab = tab, cursor = cursor)
+    },
 )

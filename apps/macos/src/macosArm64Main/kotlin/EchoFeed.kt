@@ -9,6 +9,7 @@ import dev.brahmkshatriya.echo.app.playback.QueueMainTab
 import dev.brahmkshatriya.echo.app.playback.QueueSource
 import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
 import dev.brahmkshatriya.echo.app.ui.feed.FeedUiState
+import dev.brahmkshatriya.echo.app.ui.main.BrowseTabMove
 import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
 import dev.brahmkshatriya.echo.models.Capability
 import dev.brahmkshatriya.echo.models.FeedSearch
@@ -152,6 +153,7 @@ internal class MainFeedModel(
     private val viewModel: ExtensionFeedScreenViewModel,
     private val capability: Capability,
     private val tab: QueueMainTab,
+    private val browseTabs: BrowseTabMove?,
 ) : FeedModel {
     private val isHome = tab == QueueMainTab.Home
     override val state get() = viewModel.feedState
@@ -172,12 +174,7 @@ internal class MainFeedModel(
         return FeedSnapshot(
             state = if (supported && isBound) state else FeedUiState(),
             extensionId = extension.id,
-            source = QueueSource.MainTab(
-                tab = tab,
-                extensionId = extension.id,
-                activeTab = state.selectedTab.takeIf { isBound },
-                fallbackTitle = if (isHome) name else "$name Library",
-            ),
+            source = source(extension.id, state.selectedTab.takeIf { isBound }, if (isHome) name else "$name Library"),
             isWaiting = supported && !isBound,
             emptyTitle = when {
                 !supported -> if (isHome) "$name has no home feed" else "$name has no library"
@@ -191,6 +188,14 @@ internal class MainFeedModel(
                 else -> "Likes, playlists and saved items will appear here."
             },
         )
+    }
+
+    /** Extensions hear where a song was played from, so they need the tabs they know. */
+    private fun source(extensionId: String, selected: Tab?, fallbackTitle: String): QueueSource {
+        val moved = browseTabs?.searchTab(selected)
+        if (moved != null) return QueueSource.Search(extensionId, query = "", activeTab = moved)
+        val own = if (browseTabs == null) selected else browseTabs.homeTab(selected)
+        return QueueSource.MainTab(tab, extensionId, activeTab = own, fallbackTitle = fallbackTitle)
     }
 
     override fun selectTab(tab: Tab) = viewModel.selectTab(tab)

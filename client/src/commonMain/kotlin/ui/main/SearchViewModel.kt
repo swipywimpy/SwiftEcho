@@ -41,6 +41,7 @@ private const val MAX_RECENT_QUERIES = 12
 
 class SearchViewModel(
     private val extensionComponent: ExtensionComponent,
+    private val browseTabs: BrowseTabMove? = null,
 ) : ViewModel() {
     internal val controller = FeedController(
         scope = viewModelScope,
@@ -216,12 +217,19 @@ class SearchViewModel(
         }
         isSuggestionsOpen = false
         controller.bind(
-            dataSource = searchDataSource(ext.handle, nextQuery),
+            dataSource = dataSource(ext, ext.handle, nextQuery),
             preferredTabId = null,
             resetTransforms = true,
             cache = searchCacheBinding(ext, nextQuery),
         )
     }
+
+    /** Tabs only move while browsing, and only to a home there is. */
+    private fun browseTabsFor(ext: ManagedExtension?, query: String): BrowseTabMove? =
+        browseTabs.takeIf { query.isBlank() && ext != null && Capability.HomeFeed in ext.capabilities }
+
+    private fun dataSource(ext: ManagedExtension?, handle: EchoExtensionHandle, query: String) =
+        searchDataSource(handle, query, browseTabsFor(ext, query))
 
     private fun searchCacheBinding(ext: ManagedExtension, query: String): FeedCacheBinding = FeedCacheBinding(
         repository = extensionComponent.database.feedCache,
@@ -229,7 +237,8 @@ class SearchViewModel(
             extensionId = ext.id,
             accountId = ext.activeAccountId,
             scope = FeedCacheScope.Search,
-            feedId = query.trim().lowercase(),
+            // Queries are trimmed, so none is " browse".
+            feedId = if (browseTabsFor(ext, query) == null) query.trim().lowercase() else " browse",
         ),
     )
 
@@ -303,7 +312,7 @@ class SearchViewModel(
         val handle = boundHandle ?: return
         val ext = boundExtensionId?.let(extensionComponent::get)
         controller.bind(
-            dataSource = searchDataSource(handle, ""),
+            dataSource = dataSource(ext, handle, ""),
             preferredTabId = null,
             resetTransforms = true,
             cache = ext?.let { searchCacheBinding(it, "") },
@@ -326,7 +335,7 @@ class SearchViewModel(
         submittedQuery = trimmed
         if (shouldReload) {
             controller.bind(
-                dataSource = searchDataSource(handle, trimmed),
+                dataSource = dataSource(ext, handle, trimmed),
                 preferredTabId = null,
                 resetTransforms = true,
                 cache = ext?.let { searchCacheBinding(it, trimmed) },
@@ -513,9 +522,14 @@ private val SearchDefaultButtons = FeedButtons.None
 internal fun searchDataSource(
     handle: EchoExtensionHandle,
     query: String,
+    browseTabs: BrowseTabMove? = null,
 ): HandleFeedDataSource = HandleFeedDataSource(
     handle = handle,
     defaultButtons = SearchDefaultButtons,
-    tabsLoader = { searchTabs(query) },
-    pageLoader = { tab, cursor -> searchResults(query = query, tab = tab, cursor = cursor) },
+    tabsLoader = { searchTabs(query).let { browseTabs?.keptInSearch(it) ?: it } },
+    pageLoader = { tab, cursor ->
+        val page = searchResults(query = query, tab = tab, cursor = cursor)
+        val tabs = page.tabs
+        if (browseTabs == null || tabs == null) page else page.copy(tabs = browseTabs.keptInSearch(tabs))
+    },
 )
