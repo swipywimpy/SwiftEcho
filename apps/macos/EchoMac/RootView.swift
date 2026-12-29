@@ -104,52 +104,6 @@ struct RootView: View {
     }
 }
 
-/// Sits at the foot of the sidebar, where Music keeps the account.
-private struct SidebarFooter: View {
-    var body: some View {
-        VStack(spacing: 12) {
-            SourcePicker()
-            AccountRow()
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .overlay(alignment: .top) { Divider() }
-    }
-}
-
-private struct SourcePicker: View {
-    @Environment(PlayerModel.self) private var player
-    @Environment(NavigationModel.self) private var navigation
-    @Environment(\.openSettings) private var openSettings
-
-    var body: some View {
-        @Bindable var player = player
-        Menu {
-            Picker("Extension", selection: $player.selectedSource) {
-                ForEach(player.sources, id: \.id) { Text($0.name).tag($0.id) }
-            }
-            .pickerStyle(.inline)
-            Divider()
-            Button("Add Extension…", systemImage: "plus") { player.isChoosingExtension = true }
-            Button("Manage Extensions…", systemImage: "gearshape") {
-                player.extensions.selection = player.selectedSource
-                navigation.settingsTab = .extensions
-                openSettings()
-            }
-        } label: {
-            Label(
-                player.pendingExtensions > 0
-                    ? "Adding…" : player.sources.first(where: \.isSelected)?.name ?? "Extensions",
-                systemImage: "puzzlepiece.extension.fill"
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .help("Choose which extension to browse")
-    }
-}
-
 private struct DetailView: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
