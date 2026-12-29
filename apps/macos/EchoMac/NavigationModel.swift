@@ -28,7 +28,6 @@ enum MainRoute: String, CaseIterable, Identifiable {
 enum Destination: Hashable {
     case feed(EchoFeedLink)
     case media(EchoMediaLink)
-    case player
 }
 
 /// Which screen is showing. Each route keeps its own stack of opened pages.
@@ -71,16 +70,8 @@ final class NavigationModel {
         }
     }
 
-    var showsPlayer: Bool {
-        get { path.last == .player }
-        set {
-            if newValue, !showsPlayer {
-                path.append(.player)
-            } else if !newValue, showsPlayer {
-                path.removeLast()
-            }
-        }
-    }
+    /// The full player, which covers the whole window.
+    var showsPlayer = false
 
     var showsDockedPanel: Bool { panel != nil && player.hasMedia && !showsPlayer }
 
@@ -90,13 +81,12 @@ final class NavigationModel {
 
     func toggle(_ kind: PanelKind) { panel = panel == kind ? nil : kind }
 
-    var canRefresh: Bool { path.last != .player }
+    var canRefresh: Bool { !showsPlayer }
 
     func refresh() {
         switch path.last {
         case .feed(let link): feed(for: link).refresh()
         case .media(let link): page(for: link).refresh()
-        case .player: break
         case nil:
             switch route {
             case .home: player.home.refresh()
@@ -115,7 +105,7 @@ final class NavigationModel {
 
     /// Opened pages belong to the extension they came from, so switching leaves them behind.
     func closeOpenedPages() {
-        for route in MainRoute.allCases { paths[route] = paths[route]?.filter { $0 == .player } }
+        paths = [:]
         closeUnusedPages()
     }
 
@@ -123,10 +113,8 @@ final class NavigationModel {
 
     /// Also closes the full player, which may be where the link was. Does nothing on the page itself.
     func open(_ link: EchoMediaLink) {
-        var path = path
-        if path.last == .player { path.removeLast() }
+        showsPlayer = false
         if path.last != .media(link) { path.append(.media(link)) }
-        self.path = path
     }
 
     func feed(for link: EchoFeedLink) -> FeedModel {

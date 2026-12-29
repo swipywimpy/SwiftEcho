@@ -56,7 +56,7 @@ struct MiniPlayerView: View {
         .frame(height: Self.height)
         .playerGlass(in: .capsule)
         // Stops clicks between the controls from reaching the page behind the glass.
-        .background { Button("") {}.buttonStyle(ClickShield()).focusable(false).accessibilityHidden(true) }
+        .background { ClickShield().clipShape(.capsule).contentShape(.capsule) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Player")
         .frame(maxWidth: 700)
@@ -204,8 +204,13 @@ struct PageLinks: View {
     }
 }
 
-private struct ClickShield: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Color.clear.contentShape(.capsule)
+/// Takes the clicks that would otherwise reach what is behind.
+struct ClickShield: View {
+    var body: some View {
+        Button("") {}.buttonStyle(Style()).focusable(false).accessibilityHidden(true)
+    }
+
+    private struct Style: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View { Color.clear.contentShape(.rect) }
     }
 }

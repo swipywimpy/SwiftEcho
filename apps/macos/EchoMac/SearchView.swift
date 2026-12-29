@@ -39,12 +39,15 @@ struct SearchView: View {
         .navigationTitle("Search")
         .hidesToolbarTitle()
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                SearchField(search: search, anchor: fieldAnchor, onSubmit: submit, onMove: moveHighlight)
-                    .frame(width: fieldWidth, height: 34)
-            }
-            if showsSources {
-                ToolbarItem(placement: .primaryAction) { sourcePicker }
+            // The toolbar stays in front of the full player.
+            if !navigation.showsPlayer {
+                ToolbarItem(placement: .principal) {
+                    SearchField(search: search, anchor: fieldAnchor, onSubmit: submit, onMove: moveHighlight)
+                        .frame(width: fieldWidth, height: 34)
+                }
+                if showsSources {
+                    ToolbarItem(placement: .primaryAction) { sourcePicker }
+                }
             }
             DockedPanelGap()
         }

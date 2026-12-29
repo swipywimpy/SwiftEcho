@@ -23,10 +23,19 @@ struct NowPlayingView: View {
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { PlayerBackdrop() }
+        // Beside the window's own buttons.
+        .overlay(alignment: .topLeading) {
+            Button("Hide Full Player", systemImage: "chevron.down") { navigation.showsPlayer = false }
+                .labelStyle(.iconOnly)
+                .font(.system(size: 14, weight: .semibold))
+                .buttonStyle(CloseButtonStyle())
+                .keyboardShortcut(.cancelAction)
+                .help("Hide Full Player")
+                .padding(.leading, 92)
+                .padding(.top, 9)
+                .ignoresSafeArea()
+        }
         .environment(\.colorScheme, .dark)
-        .navigationTitle("Now Playing")
-        .hidesToolbarTitle()
-        .toolbarBackground(.hidden, for: .windowToolbar)
     }
 
     private var controls: some View {
@@ -84,6 +93,15 @@ struct NowPlayingView: View {
         } else {
             text
         }
+    }
+}
+
+private struct CloseButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(width: 34, height: 34)
+            .clearGlass(in: .circle)
+            .contentShape(.circle)
     }
 }
 

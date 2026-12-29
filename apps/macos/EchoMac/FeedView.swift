@@ -91,6 +91,7 @@ struct FeedView: View {
 }
 
 struct FilterField: ToolbarContent {
+    @Environment(NavigationModel.self) private var navigation
     let feed: FeedModel
     /// The page it searches.
     let title: String
@@ -99,7 +100,8 @@ struct FilterField: ToolbarContent {
         // Without a title, nothing else pushes the filter to the trailing edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
         ToolbarItem(placement: .primaryAction) {
-            if let state = feed.state, state.canFilter {
+            // The toolbar stays in front of the full player.
+            if !navigation.showsPlayer, let state = feed.state, state.canFilter {
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField(

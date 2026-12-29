@@ -8,14 +8,11 @@ struct RootView: View {
     @State private var detailFrame = CGRect.zero
     @FocusState private var isSidebarFocused: Bool
     @Environment(\.controlActiveState) private var windowState
-    @State private var columns = NavigationSplitViewVisibility.automatic
-    /// What to go back to after the full player, which has the window to itself.
-    @State private var columnsBeforePlayer = NavigationSplitViewVisibility.automatic
 
     var body: some View {
         @Bindable var player = player
         @Bindable var navigation = navigation
-        NavigationSplitView(columnVisibility: $columns) {
+        NavigationSplitView {
             List(selection: $navigation.selection) {
                 ForEach(MainRoute.allCases) { route in
                     Label {
@@ -42,11 +39,13 @@ struct RootView: View {
         .coordinateSpace(.named("window"))
         // One player above everything, so it stays put while pages change beneath it.
         .overlay(alignment: .bottomLeading) {
-            if player.hasMedia, !navigation.showsPlayer {
+            if player.hasMedia {
                 MiniPlayerView()
                     .padding(.trailing, navigation.dockedPanelWidth)
                     .frame(width: detailFrame.width)
                     .offset(x: detailFrame.minX)
+                    .allowsHitTesting(!navigation.showsPlayer)
+                    .accessibilityHidden(navigation.showsPlayer)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -54,16 +53,26 @@ struct RootView: View {
             DockedPanel(kind: navigation.showsDockedPanel ? navigation.panel : nil, isOpen: navigation.isDockedPanelOpen)
         }
         .animation(.dockedPanel, value: navigation.isDockedPanelOpen)
+        // Glides over everything else, which stays where it is.
+        .overlay {
+            if navigation.showsPlayer {
+                NowPlayingView()
+                    // Keeps clicks from the page behind it.
+                    .background { ClickShield().ignoresSafeArea() }
+                    .accessibilityAddTraits(.isModal)
+                    .transition(.offset(y: detailFrame.maxY + 60))
+            }
+        }
         .task(id: navigation.showsDockedPanel) {
             // Time for the panel's content to be laid out first.
             if navigation.showsDockedPanel { try? await Task.sleep(for: .milliseconds(30)) }
+            // The full player covers it first.
+            if navigation.showsPlayer { try? await Task.sleep(for: .milliseconds(550)) }
             if !Task.isCancelled { navigation.isDockedPanelOpen = navigation.showsDockedPanel }
         }
-        .animation(.smooth(duration: 0.35), value: navigation.showsPlayer)
-        .onChange(of: navigation.showsPlayer, initial: true) { _, showsPlayer in
-            if showsPlayer { columnsBeforePlayer = columns }
-            withAnimation { columns = showsPlayer ? .detailOnly : columnsBeforePlayer }
-        }
+        .animation(.smooth(duration: 0.5), value: navigation.showsPlayer)
+        // Arrow keys would change the page underneath.
+        .onChange(of: navigation.showsPlayer) { isSidebarFocused = !navigation.showsPlayer }
         .animation(.smooth(duration: 0.35), value: player.hasMedia)
         .onChange(of: player.selectedSource) { navigation.closeOpenedPages() }
         // The player needs this much beside the panel, so a small window grows for it.
@@ -116,14 +125,15 @@ private struct DetailView: View {
             RouteView(route: navigation.route)
                 .clearsPlayer()
                 .navigationDestination(for: Destination.self) { destination in
-                    switch destination {
-                    case .feed(let link):
-                        FeedView(feed: navigation.feed(for: link), title: link.title).clearsPlayer()
-                    case .media(let link):
-                        MediaPageView(page: navigation.page(for: link), title: link.title).clearsPlayer()
-                    case .player:
-                        NowPlayingView()
+                    Group {
+                        switch destination {
+                        case .feed(let link): FeedView(feed: navigation.feed(for: link), title: link.title)
+                        case .media(let link): MediaPageView(page: navigation.page(for: link), title: link.title)
+                        }
                     }
+                    .clearsPlayer()
+                    // The full player leaves the toolbar in front of it.
+                    .navigationBarBackButtonHidden(navigation.showsPlayer)
                 }
         }
         .id(navigation.route)
