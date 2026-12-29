@@ -55,7 +55,7 @@ private struct SourcePicker: View {
                     .frame(width: 30, height: 30)
                     .clipShape(.circle)
                 } else {
-                    ExtensionIcon(data: source?.icon, size: 30)
+                    ExtensionIcon(data: source?.icon, size: 30).clipShape(.circle)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     // Extensions without accounts, like the local library, only have their name.
