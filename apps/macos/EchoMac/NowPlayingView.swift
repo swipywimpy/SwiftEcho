@@ -538,6 +538,8 @@ struct PlayerButtonStyle: ButtonStyle {
                 .background(
                     style.isLit
                         ? AnyShapeStyle(.white.opacity(isHovered ? 1 : 0.88))
+                        // A grey circle would dull the colour on it.
+                        : style.isTinted ? AnyShapeStyle(Color.accentColor.opacity(isHovered ? 0.28 : 0.2))
                         : AnyShapeStyle(.primary.opacity(style.isOn ? 0.22 : isHovered && isEnabled ? 0.12 : 0)),
                     in: .circle
                 )

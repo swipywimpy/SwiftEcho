@@ -99,7 +99,7 @@ struct PanelButton: View {
     private var isLit: Bool { lightsUp && isOn }
     private var symbol: String {
         switch kind {
-        case .lyrics: isLit ? "quote.bubble.fill" : "quote.bubble"
+        case .lyrics: isOn ? "quote.bubble.fill" : "quote.bubble"
         case .queue: "list.bullet"
         }
     }
@@ -110,7 +110,7 @@ struct PanelButton: View {
         }
         .labelStyle(.iconOnly)
         .font(.system(size: 15))
-        .buttonStyle(PlayerButtonStyle(isOn: isOn, isLit: isLit, isTinted: isOn && !lightsUp))
+        .buttonStyle(PlayerButtonStyle(isOn: isOn, isLit: isLit, isTinted: isOn && !isLit))
         .animation(.easeOut(duration: 0.2), value: isLit)
         // Without this, a clicked button jumps to where the controls are sliding, as clicks turn its animations off.
         .geometryGroup()
