@@ -556,7 +556,7 @@ private struct AddLinkSheet: View {
                 Section {
                     TextField(
                         kind == .link ? "Link" : "Shortcode", text: $link,
-                        prompt: Text(kind == .link ? "https://" : "abc123")
+                        prompt: kind == .link ? Text("https://") : nil
                     )
                     .autocorrectionDisabled()
                     .onSubmit(find)
