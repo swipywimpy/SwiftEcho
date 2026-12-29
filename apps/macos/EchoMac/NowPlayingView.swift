@@ -134,8 +134,8 @@ struct PlayerVolume: View {
 struct PlayerPanelButtons: View {
     var body: some View {
         HStack(spacing: 4) {
-            PanelButton(kind: .lyrics)
-            PanelButton(kind: .queue)
+            PanelButton(kind: .lyrics, lightsUp: true)
+            PanelButton(kind: .queue, lightsUp: true)
         }
         .padding(.horizontal, 5)
         .frame(height: 38)
@@ -438,6 +438,8 @@ struct PlayerButtonStyle: ButtonStyle {
     /// A highlight rather than the accent colour, which can vanish against the artwork behind the glass.
     var isOn = false
     var isSecondary = false
+    /// White, with a dark symbol.
+    var isLit = false
 
     func makeBody(configuration: Configuration) -> some View {
         PlayerButton(configuration: configuration, style: self)
@@ -451,9 +453,18 @@ struct PlayerButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .foregroundStyle(.primary.opacity(!isEnabled ? 0.3 : style.isSecondary && !style.isOn ? 0.5 : 1))
+                .foregroundStyle(
+                    style.isLit
+                        ? AnyShapeStyle(.black.opacity(0.75))
+                        : AnyShapeStyle(.primary.opacity(!isEnabled ? 0.3 : style.isSecondary && !style.isOn ? 0.5 : 1))
+                )
                 .frame(width: style.size, height: style.size)
-                .background(.primary.opacity(style.isOn ? 0.22 : isHovered && isEnabled ? 0.12 : 0), in: .circle)
+                .background(
+                    style.isLit
+                        ? AnyShapeStyle(.white.opacity(isHovered ? 1 : 0.88))
+                        : AnyShapeStyle(.primary.opacity(style.isOn ? 0.22 : isHovered && isEnabled ? 0.12 : 0)),
+                    in: .circle
+                )
                 .scaleEffect(configuration.isPressed ? 0.88 : 1)
                 .contentShape(.circle)
                 .onHover { isHovered = $0 }

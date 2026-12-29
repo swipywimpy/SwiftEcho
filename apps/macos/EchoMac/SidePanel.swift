@@ -91,16 +91,26 @@ struct DockedPanelGap: ToolbarContent {
 struct PanelButton: View {
     @Environment(NavigationModel.self) private var navigation
     let kind: PanelKind
+    /// Fills the button with white while its panel is open, as over the full player's artwork.
+    var lightsUp = false
 
     private var isOn: Bool { navigation.panel == kind }
+    private var isLit: Bool { lightsUp && isOn }
+    private var symbol: String {
+        switch kind {
+        case .lyrics: isLit ? "quote.bubble.fill" : "quote.bubble"
+        case .queue: "list.bullet"
+        }
+    }
 
     var body: some View {
-        Button(kind == .lyrics ? "Lyrics" : "Queue", systemImage: kind == .lyrics ? "quote.bubble" : "list.bullet") {
+        Button(kind == .lyrics ? "Lyrics" : "Queue", systemImage: symbol) {
             navigation.toggle(kind)
         }
         .labelStyle(.iconOnly)
         .font(.system(size: 15))
-        .buttonStyle(PlayerButtonStyle(isOn: isOn))
+        .buttonStyle(PlayerButtonStyle(isOn: isOn, isLit: isLit))
+        .animation(.easeOut(duration: 0.2), value: isLit)
         // Without this, a clicked button jumps to where the controls are sliding, as clicks turn its animations off.
         .geometryGroup()
         .help(kind == .lyrics ? "Lyrics" : "Queue")
