@@ -72,13 +72,26 @@ struct FeedRowView: View {
         @ViewBuilder card: @escaping (EchoMediaCard) -> some View
     ) -> some View {
         if isGrid {
-            LazyVGrid(
-                columns: columns(minWidth: minWidth, maxWidth: maxWidth, spacing: 20, margin: pageMargin),
-                alignment: .leading,
-                spacing: 22
-            ) {
-                ForEach(row.cards, id: \.id) { card($0) }
+            Group {
+                let columns = columns(minWidth: minWidth, maxWidth: maxWidth, spacing: 20, margin: pageMargin)
+                if row.cards.count <= 60 {
+                    CardGrid(columns: columns, spacing: 20, lineSpacing: 22) {
+                        ForEach(row.cards, id: \.id) { card($0) }
+                    }
+                } else {
+                    LazyVGrid(
+                        columns: Array(
+                            repeating: GridItem(.fixed(columns.width), spacing: 20, alignment: .top), count: columns.count
+                        ),
+                        alignment: .leading,
+                        spacing: 22
+                    ) {
+                        ForEach(row.cards, id: \.id) { card($0) }
+                    }
+                }
             }
+            // The page decides how wide it is, never the cards in it.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, pageMargin)
             .padding(.bottom, 12)
         } else {
@@ -86,40 +99,80 @@ struct FeedRowView: View {
         }
     }
 
-    /// As many columns as fit, counted so that they also fit beside the docked panel. The cards then only shrink
-    /// as it opens, where fewer columns would send them jumping between rows.
-    private func columns(minWidth: Double, maxWidth: Double, spacing: Double, margin: Double) -> [GridItem] {
-        guard fullPageWidth > 0 else {
-            return [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: spacing, alignment: .top)]
+    /// As many columns as fit once the docked panel has finished moving. Knowing that from the start lets every card
+    /// go straight to its new place. Beside the panel they stay as close as they can to the size they had without it.
+    private func columns(minWidth: Double, maxWidth: Double, spacing: Double, margin: Double) -> CardColumns {
+        func columns(_ width: Double, _ count: Double) -> CardColumns {
+            let count = max(count, 1)
+            return CardColumns(count: Int(count), width: min(max((width + spacing) / count - spacing, 0), maxWidth))
         }
-        func count(_ width: Double, _ minWidth: Double) -> Int {
-            Int((width - margin * 2 + spacing) / (minWidth + spacing))
-        }
-        let columns = min(count(fullPageWidth, minWidth), count(fullPageWidth - DockedPanel.width, minWidth * 0.78))
-        return Array(
-            repeating: GridItem(.flexible(maximum: maxWidth), spacing: spacing, alignment: .top), count: max(columns, 1)
-        )
+        let full = fullPageWidth - margin * 2, beside = full - navigation.dockedPanelWidth
+        let usual = columns(full, ((full + spacing) / (minWidth + spacing)).rounded(.down))
+        guard beside < full else { return usual }
+        return columns(beside, ((beside + spacing) / (usual.width + spacing)).rounded())
     }
 
     /// Track lists scroll sideways in columns of four, unless the extension asks for a plain list.
     @ViewBuilder private var tracks: some View {
         if isGrid || row.cards.count <= 4 {
             // A page of tracks stays one list. A titled section fills wide windows with columns.
+            let columns = columns(minWidth: 330, maxWidth: .infinity, spacing: 12, margin: pageMargin - 8)
             LazyVGrid(
                 columns: row.title.isEmpty
                     ? [GridItem(.flexible())]
-                    : columns(minWidth: 330, maxWidth: .infinity, spacing: 12, margin: pageMargin - 8),
+                    : Array(repeating: GridItem(.fixed(columns.width), spacing: 12), count: columns.count),
                 spacing: 0
             ) {
                 ForEach(Array(row.cards.enumerated()), id: \.element.id) { index, card in
                     TrackRowView(feed: feed, card: card, style: trackStyle, position: index + 1)
                 }
             }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, pageMargin - 8)
         } else {
             Shelf(items: row.cards, id: \.id, itemWidth: 330, spacing: 12, lines: 4, margin: pageMargin - 8) {
                 TrackRowView(feed: feed, card: $0)
             }
+        }
+    }
+}
+
+private struct CardColumns {
+    let count: Int
+    let width: Double
+}
+
+/// Unlike a lazy grid, it keeps the cards that are out of sight, which can then glide in and out of view.
+private struct CardGrid: Layout {
+    let columns: CardColumns
+    let spacing: Double
+    let lineSpacing: Double
+
+    private func lineHeights(_ subviews: Subviews) -> [Double] {
+        stride(from: 0, to: subviews.count, by: columns.count).map { start in
+            subviews[start..<min(start + columns.count, subviews.count)]
+                .map { $0.sizeThatFits(.init(width: columns.width, height: nil)).height }.max() ?? 0
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let heights = lineHeights(subviews)
+        return CGSize(
+            width: proposal.replacingUnspecifiedDimensions(by: .zero).width,
+            height: heights.reduce(0, +) + lineSpacing * Double(max(heights.count - 1, 0))
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for (line, height) in lineHeights(subviews).enumerated() {
+            for column in 0..<columns.count where line * columns.count + column < subviews.count {
+                subviews[line * columns.count + column].place(
+                    at: CGPoint(x: bounds.minX + Double(column) * (columns.width + spacing), y: y),
+                    proposal: .init(width: columns.width, height: nil)
+                )
+            }
+            y += height + lineSpacing
         }
     }
 }

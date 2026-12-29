@@ -19,13 +19,18 @@ struct SearchView: View {
     }
 
     /// Past a few extensions the sidebar's menu is the better place to switch.
-    private var showsSources: Bool { (2...4).contains(player.sources.count) && fullPageWidth - navigation.dockedPanelWidth > 740 }
+    private var showsSources: Bool { (2...4).contains(player.sources.count) && freeWidth > 740 }
+    /// What the panel leaves over, until it has closed all the way. The field has no room to spare before.
+    private var freeWidth: Double { fullPageWidth - (navigation.hasToolbarGap ? DockedPanel.width : navigation.dockedPanelWidth) }
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if search.state?.query.isEmpty == true { recents }
-                results
+            Group {
+                if keepsRows {
+                    VStack(alignment: .leading, spacing: 0) { content }
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0) { content }
+                }
             }
             .padding(.top, 4)
             .padding(.bottom, 24)
@@ -130,6 +135,17 @@ struct SearchView: View {
     }
 
     // MARK: Page
+
+    /// While browsing, rows out of sight stay loaded, so that they glide along with the rest when the docked panel moves.
+    private var keepsRows: Bool {
+        guard search.state?.query.isEmpty == true, let state = search.results.state else { return false }
+        return !state.canLoadMore && state.rows.reduce(0) { $0 + $1.cards.count } <= 150
+    }
+
+    @ViewBuilder private var content: some View {
+        if search.state?.query.isEmpty == true { recents }
+        results
+    }
 
     @ViewBuilder private var recents: some View {
         if let queries = search.state?.recentQueries, !queries.isEmpty {
