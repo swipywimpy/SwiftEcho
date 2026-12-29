@@ -60,20 +60,21 @@ private struct EchoPlayMark: View {
 
     var body: some View {
         ZStack {
-            EchoRing(stage: stage, ring: ring).opacity(isLoading ? 0.33 : 1)
+            GlassLook(shape: EchoRing(stage: stage, ring: ring), isThin: true).opacity(isLoading ? 0.33 : 1)
             if isLoading {
                 TimelineView(.animation) { context in
                     let arc = LoadingArc(at: context.date)
                     EchoRing(stage: stage, ring: ring, start: arc.start, sweep: arc.sweep)
                 }
             }
-            EchoFill(stage: stage, ring: ring)
+            GlassLook(shape: EchoFill(stage: stage, ring: ring))
                 .overlay {
                     ZStack {
                         PlaySymbol().opacity(isPlaying ? 0 : 1)
                         PauseSymbol().opacity(isPlaying ? 1 : 0)
                     }
                     .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
                     .animation(reducesMotion ? nil : .echoFast, value: isPlaying)
                 }
         }
@@ -82,6 +83,52 @@ private struct EchoPlayMark: View {
         .animation(.easeOut(duration: 0.15), value: isHovered)
         .onChange(of: targetStage) { _, target in withAnimation(reducesMotion ? nil : .echoFast) { stage = target } }
         .onChange(of: targetRing) { _, target in withAnimation(reducesMotion ? nil : .echoDefault) { ring = target } }
+    }
+}
+
+/// Coloured glass, drawn by hand: the button sits on real glass, which does not stack, and changes its shape.
+private struct GlassLook<S: Shape>: View {
+    let shape: S
+    /// For the ring, which only has room for the light on its edge.
+    var isThin = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let unit = min(proxy.size.width, proxy.size.height) / 52
+            shape
+                .fill(.foreground.opacity(0.92))
+                .overlay {
+                    if !isThin {
+                        // The sheen on top, and the light that gathers at the foot.
+                        shape.fill(LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(0.18), location: 0.05),
+                                .init(color: .clear, location: 0.42),
+                                .init(color: .black.opacity(0.10), location: 0.75),
+                                .init(color: .white.opacity(0.08), location: 0.98),
+                            ],
+                            startPoint: .top, endPoint: .bottom
+                        ))
+                        // Thicker towards the edge, where glass bends the light.
+                        shape.stroke(.white.opacity(0.38), lineWidth: 3 * unit).blur(radius: 1.6 * unit)
+                    }
+                    shape.stroke(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white.opacity(0.95), location: 0.1),
+                                .init(color: .white.opacity(0.2), location: 0.45),
+                                .init(color: .white.opacity(0.15), location: 0.6),
+                                .init(color: .white.opacity(0.7), location: 0.92),
+                            ],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ),
+                        lineWidth: (isThin ? 0.9 : 1.5) * unit
+                    )
+                }
+                // Everything stays inside the shape.
+                .clipShape(shape)
+                .shadow(color: .black.opacity(0.22), radius: 2.5 * unit, y: 1.2 * unit)
+        }
     }
 }
 
