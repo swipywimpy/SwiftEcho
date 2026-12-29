@@ -15,7 +15,7 @@ struct EchoMacApp: App {
                 .environment(delegate.navigation)
         }
         .defaultSize(width: 1180, height: 760)
-        .commands { PlayerCommands(player: delegate.player, navigation: delegate.navigation) }
+        .commands { PlayerCommands(updates: delegate.updates, player: delegate.player, navigation: delegate.navigation) }
         Settings {
             SettingsView()
                 .environment(delegate.player)
@@ -31,6 +31,7 @@ struct EchoMacApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let player = PlayerModel()
+    let updates = UpdateChecker()
     private(set) lazy var navigation = NavigationModel(player: player)
 
     func applicationWillFinishLaunching(_ notification: Notification) { AppPreference.registerDefaults() }
@@ -43,6 +44,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Menu shortcuts run before text fields see a key, so give Space and ⌘ with an arrow back while typing.
     func applicationDidFinishLaunching(_ notification: Notification) {
         Appearance.saved.apply()
+        Task { await updates.checkDaily() }
+        // An open sheet, such as the one for adding an extension, would otherwise keep the app from quitting.
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.willBeginSheetNotification, object: nil, queue: .main
+        ) { notification in
+            let window = notification.object as? NSWindow
+            DispatchQueue.main.async {
+                window?.sheets.forEach { $0.preventsApplicationTerminationWhenModal = false }
+            }
+        }
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
             let isPlaybackKey = switch event.specialKey {
@@ -93,6 +104,7 @@ private struct LookupButton: View {
 }
 
 struct PlayerCommands: Commands {
+    let updates: UpdateChecker
     let player: PlayerModel
     let navigation: NavigationModel
 
@@ -103,6 +115,9 @@ struct PlayerCommands: Commands {
                 NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: AppBuild.version, .version: ""])
                 NSApp.activate()
             }
+        }
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { Task { await updates.check() } }
         }
         CommandGroup(replacing: .newItem) {
             Button("Open Audio…") { player.isChoosingFiles = true }

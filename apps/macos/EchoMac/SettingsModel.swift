@@ -27,9 +27,10 @@ enum AppPreference {
     static let appearance = "appearance"
     static let showsMenuBarPlayer = "showsMenuBarPlayer"
     static let playerStyle = "playerStyle"
+    static let checksForUpdates = "checksForUpdates"
 
     @MainActor static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [showsMenuBarPlayer: true])
+        UserDefaults.standard.register(defaults: [showsMenuBarPlayer: true, checksForUpdates: true])
     }
 }
 

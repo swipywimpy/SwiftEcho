@@ -12,7 +12,7 @@ struct SettingsView: View {
         @Bindable var navigation = navigation
         TabView(selection: $navigation.settingsTab) {
             GeneralSettings()
-                .frame(height: 285)
+                .frame(height: 340)
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
             PlaybackSettings()
@@ -36,6 +36,7 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @AppStorage(AppPreference.appearance) private var appearance = Appearance.system
     @AppStorage(AppPreference.showsMenuBarPlayer) private var showsMenuBarPlayer = true
+    @AppStorage(AppPreference.checksForUpdates) private var checksForUpdates = true
 
     var body: some View {
         Form {
@@ -47,6 +48,10 @@ private struct GeneralSettings: View {
             Toggle(isOn: $showsMenuBarPlayer) {
                 Text("Show SwiftEcho in the menu bar")
                 Text("Music keeps playing when you close the window.")
+            }
+            Toggle(isOn: $checksForUpdates) {
+                Text("Check for new versions")
+                Text("Asks GitHub once a day.")
             }
         }
         .formStyle(.grouped)

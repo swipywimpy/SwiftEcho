@@ -77,13 +77,13 @@ private struct SourcePicker: View {
 }
 
 enum AppBuild {
-    /// The bundle's own version number is that of the Echo release it is based on.
     static var version: String {
-        let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        let echo = "Based on Echo \(number)" + (echoCommit.map { " (\($0))" } ?? "")
+        let echo = "Based on Echo \(line(2) ?? "")" + (echoCommit.map { " (\($0))" } ?? "")
         return [commit, echo].compactMap(\.self).joined(separator: "\n")
     }
 
+    /// The number releases go by.
+    static let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     /// Ends in "+" when the build has changes that aren't committed.
     static let commit = line(0)
     /// The original Echo's newest commit that this app contains.
