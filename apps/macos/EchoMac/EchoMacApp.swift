@@ -22,9 +22,9 @@ struct EchoMacApp: App {
                 .environment(delegate.navigation)
         }
         MenuBarExtra("SwiftEcho", image: "MenuBarIcon", isInserted: $showsMenuBarPlayer) {
-            MenuBarPlayer().environment(delegate.player)
+            MenuBarMenu(player: delegate.player)
         }
-        .menuBarExtraStyle(.window)
+        .menuBarExtraStyle(.menu)
     }
 }
 
@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         player.setAppInForeground(false)
     }
 
-    /// With a player in the menu bar, there is still something to come back to.
+    /// With SwiftEcho in the menu bar, there is still something to come back to.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         !UserDefaults.standard.bool(forKey: AppPreference.showsMenuBarPlayer)
     }
