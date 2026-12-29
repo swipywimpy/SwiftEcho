@@ -48,12 +48,12 @@ private struct SourcePicker: View {
             HStack(spacing: 10) {
                 if let account {
                     ArtworkImage(
-                        uri: account.avatarUri, headers: account.avatarHeaders, symbol: "person.fill", maxPixels: 114
+                        uri: account.avatarUri, headers: account.avatarHeaders, symbol: "person.fill", maxPixels: 90
                     )
-                    .frame(width: 38, height: 38)
+                    .frame(width: 30, height: 30)
                     .clipShape(.circle)
                 } else {
-                    ExtensionIcon(data: source?.icon, size: 38)
+                    ExtensionIcon(data: source?.icon, size: 30)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     if let account {
