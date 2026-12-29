@@ -42,12 +42,13 @@ struct NowPlayingView: View {
                 if !player.album.isEmpty { link(player.album, to: player.albumLink).opacity(0.8) }
             }
             .lineLimit(1)
-            // As wide as the buttons on both sides, which keeps the name in the middle.
-            .padding(.horizontal, 76)
+            // Room for a button on each side.
+            .padding(.horizontal, 42)
             .frame(maxWidth: 440)
-            .overlay(alignment: .trailing) {
-                HStack(spacing: 4) {
+            .overlay {
+                HStack {
                     if player.canLike { LikeButton() }
+                    Spacer()
                     TrackMenu()
                 }
                 .font(.system(size: 17))
