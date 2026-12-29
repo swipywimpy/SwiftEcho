@@ -9,7 +9,7 @@ struct EchoMacApp: App {
     @AppStorage(AppPreference.showsMenuBarPlayer) private var showsMenuBarPlayer = true
 
     var body: some Scene {
-        Window("Echo", id: Self.mainWindow) {
+        Window("SwiftEcho", id: Self.mainWindow) {
             RootView()
                 .environment(delegate.player)
                 .environment(delegate.navigation)
@@ -21,7 +21,7 @@ struct EchoMacApp: App {
                 .environment(delegate.player)
                 .environment(delegate.navigation)
         }
-        MenuBarExtra("Echo", systemImage: "music.note", isInserted: $showsMenuBarPlayer) {
+        MenuBarExtra("SwiftEcho", systemImage: "music.note", isInserted: $showsMenuBarPlayer) {
             MenuBarPlayer().environment(delegate.player)
         }
         .menuBarExtraStyle(.window)

@@ -132,7 +132,7 @@ private struct MusicFolderPrompt: View {
             ContentUnavailableView {
                 Label("No Music Folder", systemImage: "folder.badge.plus")
             } description: {
-                Text("Choose a folder and Echo will add the music inside it.")
+                Text("Choose a folder and SwiftEcho will add the music inside it.")
             } actions: {
                 Button("Add Music Folder…") { player.isChoosingFolder = true }.glassButton(isProminent: true)
             }

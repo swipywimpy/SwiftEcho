@@ -127,7 +127,7 @@ class EchoExtensions internal constructor(
                         else -> onFinished(null, "None of the extensions at this link work in this app.")
                     }
                 },
-                onFailure = { onFinished(null, it.message ?: "Echo could not read this link.") },
+                onFailure = { onFinished(null, it.message ?: "SwiftEcho could not read this link.") },
             )
         }
     }

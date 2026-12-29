@@ -28,7 +28,7 @@ struct MenuBarPlayer: View {
             }
             Divider()
             HStack {
-                Button("Open Echo") {
+                Button("Open SwiftEcho") {
                     openWindow(id: EchoMacApp.mainWindow)
                     NSApp.activate()
                 }

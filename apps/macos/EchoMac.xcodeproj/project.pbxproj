@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		EC0000000000000000000001 /* Echo Mac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Echo Mac.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		EC0000000000000000000001 /* SwiftEcho.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftEcho.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EC0000000000000000000002 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -36,7 +36,7 @@
 		EC0000000000000000000012 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				EC0000000000000000000001 /* Echo Mac.app */,
+				EC0000000000000000000001 /* SwiftEcho.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -62,7 +62,7 @@
 			);
 			name = EchoMac;
 			productName = EchoMac;
-			productReference = EC0000000000000000000001 /* Echo Mac.app */;
+			productReference = EC0000000000000000000001 /* SwiftEcho.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -192,7 +192,7 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.brahmkshatriya.echo.mac;
 				PRODUCT_MODULE_NAME = EchoMacApp;
-				PRODUCT_NAME = "Echo Mac";
+				PRODUCT_NAME = SwiftEcho;
 			};
 			name = Debug;
 		};
@@ -210,7 +210,7 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.brahmkshatriya.echo.mac;
 				PRODUCT_MODULE_NAME = EchoMacApp;
-				PRODUCT_NAME = "Echo Mac";
+				PRODUCT_NAME = SwiftEcho;
 			};
 			name = Release;
 		};

@@ -44,7 +44,7 @@ private struct GeneralSettings: View {
             }
             .onChange(of: appearance) { appearance.apply() }
             Toggle(isOn: $showsMenuBarPlayer) {
-                Text("Show Echo in the menu bar")
+                Text("Show SwiftEcho in the menu bar")
                 Text("Music keeps playing when you close the window.")
             }
         }
@@ -81,7 +81,7 @@ private struct PlaybackSettings: View {
                         get: { state.keepsQueue }, set: { settings.engine.setKeepsQueue(enabled: $0) }
                     )) {
                         Text("Remember the queue")
-                        Text("Brings it back when you open Echo again.")
+                        Text("Brings it back when you open SwiftEcho again.")
                     }
                     Toggle(isOn: Binding(
                         get: { state.startsRadio }, set: { settings.engine.setStartsRadio(enabled: $0) }
