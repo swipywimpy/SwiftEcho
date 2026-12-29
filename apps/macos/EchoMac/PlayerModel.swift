@@ -1,6 +1,7 @@
 import AppKit
 import EchoKit
 import Observation
+import SwiftUI
 
 /// Mirrors the engine's player state for SwiftUI. The engine delivers every callback on the main thread.
 @MainActor
@@ -11,6 +12,8 @@ final class PlayerModel {
     private(set) var artist = ""
     private(set) var album = ""
     private(set) var artwork: NSImage?
+    /// Echo's colours for the artwork. Kept while the next cover loads, so the player changes colour only once.
+    private(set) var coverColors: CoverColors?
     private(set) var trackKey: String?
     private(set) var albumLink: EchoMediaLink?
     private(set) var artistLinks: [EchoMediaLink] = []
@@ -205,10 +208,63 @@ final class PlayerModel {
 
     private func loadArtwork(_ uri: String?, headers: [String: String]) {
         artworkTask?.cancel()
-        guard let uri else { return artwork = nil }
-        artworkTask = Task {
-            let image = await ArtworkLoader.shared.image(uri, headers: headers, maxPixels: 1024)
-            if !Task.isCancelled { artwork = image }
+        guard let uri else {
+            artwork = nil
+            coverColors = nil
+            return
         }
+        artworkTask = Task { [weak self, engine] in
+            let image = await ArtworkLoader.shared.image(uri, headers: headers, maxPixels: 1024)
+            guard !Task.isCancelled else { return }
+            self?.artwork = image
+            guard let sample = await image?.colorSample(), !Task.isCancelled else {
+                self?.coverColors = nil
+                return
+            }
+            engine.coverColors(
+                pixels: sample.pixels, width: Int32(sample.width), height: Int32(sample.height)
+            ) { [weak self] colors in
+                MainActor.assumeIsolated {
+                    guard let self, self.artworkUri == uri else { return }
+                    self.coverColors = colors.map { CoverColors(dark: Color(argb: $0.dark), light: Color(argb: $0.light)) }
+                }
+            }
+        }
+    }
+}
+
+struct CoverColors: Equatable {
+    /// For dark and for light surroundings.
+    let dark: Color
+    let light: Color
+}
+
+private extension Color {
+    init(argb: Int32) {
+        func channel(_ shift: Int32) -> Double { Double((argb >> shift) & 0xFF) / 255 }
+        self.init(red: channel(16), green: channel(8), blue: channel(0))
+    }
+}
+
+private extension NSImage {
+    /// Enough of the image to judge its colours by, as 0xAARRGGBB pixels. Echo's palette looks at 112 x 112 too.
+    func colorSample() async -> (pixels: Data, width: Int, height: Int)? {
+        guard let image = cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return await Task.detached {
+            let scale = min(112 / Double(max(image.width, image.height)), 1)
+            let width = max(Int(Double(image.width) * scale), 1), height = max(Int(Double(image.height) * scale), 1)
+            var pixels = Data(count: width * height * 4)
+            let isDrawn = pixels.withUnsafeMutableBytes { buffer in
+                guard let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+                    data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+                ) else { return false }
+                context.interpolationQuality = .medium
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                return true
+            }
+            return isDrawn ? (pixels, width, height) : nil
+        }.value
     }
 }

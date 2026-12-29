@@ -322,11 +322,12 @@ struct TransportControls: View {
                 .font(isCompact ? .system(size: 15) : .title)
                 .buttonStyle(PlayerButtonStyle(size: isCompact ? 32 : 52))
                 .disabled(!player.canGoPrevious)
-            EchoPlayButton(isPlaying: player.isPlaying, isLoading: player.isLoading, size: isCompact ? 38 : 60) {
+            EchoPlayButton(
+                isPlaying: player.isPlaying, isLoading: player.isLoading, colors: player.coverColors,
+                size: isCompact ? 38 : 60
+            ) {
                 player.togglePlayPause()
             }
-            // The accent colour can vanish against the artwork behind the full player.
-            .tint(isCompact ? .accentColor : .white)
             .padding(.horizontal, isCompact ? 4 : 0)
             Button("Next", systemImage: "forward.fill") { player.next() }
                 .font(isCompact ? .system(size: 15) : .title)

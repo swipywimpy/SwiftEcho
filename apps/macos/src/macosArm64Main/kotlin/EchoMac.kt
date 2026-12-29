@@ -26,6 +26,7 @@ import dev.brahmkshatriya.echo.offline.source.NativeLocalMusicSource
 import dev.brahmkshatriya.echo.models.Capability
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,7 +35,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import platform.Foundation.NSData
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSURL
 import platform.posix.setenv
@@ -140,6 +143,16 @@ class EchoMac(resourceRoot: String, dataName: String) {
             positionMs = state?.positionMs?.toDouble() ?: 0.0,
             durationMs = state?.durationMs?.toDouble() ?: 0.0,
         )
+    }
+
+    /** The colours Echo picks from a cover, given as the pixels of a [PixelImage]. Null if that fails. */
+    fun coverColors(pixels: NSData, width: Int, height: Int, onResult: (EchoCoverColors?) -> Unit) {
+        scope.launch {
+            val colors = withContext(Dispatchers.Default) {
+                runCatching { coverColors(PixelImage(pixels, width, height)) }.getOrNull()
+            }
+            onResult(colors)
+        }
     }
 
     // endregion

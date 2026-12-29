@@ -3,14 +3,21 @@ import SwiftUI
 /// Echo's own play button: its flower logo while paused, which twists into a rounded square to play.
 /// The shapes, sizes and springs match MorphingProgressIconButton in the Compose app, but for a smaller square.
 struct EchoPlayButton: View {
+    @Environment(\.colorScheme) private var colorScheme
     let isPlaying: Bool
     let isLoading: Bool
+    /// From the cover. The accent colour stands in when there is none.
+    let colors: CoverColors?
     let size: Double
     let action: () -> Void
+
+    private var color: Color { (colorScheme == .dark ? colors?.dark : colors?.light) ?? .accentColor }
 
     var body: some View {
         Button(isPlaying ? "Pause" : "Play", action: action)
             .buttonStyle(EchoPlayButtonStyle(isPlaying: isPlaying, isLoading: isLoading, size: size))
+            .foregroundStyle(color)
+            .animation(.easeInOut(duration: 0.6), value: color)
             .accessibilityLabel(isPlaying ? "Pause" : "Play")
             .accessibilityValue(isLoading ? "Loading" : "")
     }
@@ -70,7 +77,6 @@ private struct EchoPlayMark: View {
                 }
                 .compositingGroup()
         }
-        .foregroundStyle(.tint)
         .brightness(isHovered ? 0.07 : 0)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.15), value: isHovered)
