@@ -91,7 +91,8 @@ struct DockedPanelGap: ToolbarContent {
 struct PanelButton: View {
     @Environment(NavigationModel.self) private var navigation
     let kind: PanelKind
-    /// Fills the button with white while its panel is open, as over the full player's artwork.
+    /// Fills the button with white while its panel is open, for the full player. The accent colour can vanish
+    /// against its artwork, so only the mini player uses that.
     var lightsUp = false
 
     private var isOn: Bool { navigation.panel == kind }
@@ -109,7 +110,7 @@ struct PanelButton: View {
         }
         .labelStyle(.iconOnly)
         .font(.system(size: 15))
-        .buttonStyle(PlayerButtonStyle(isOn: isOn, isLit: isLit))
+        .buttonStyle(PlayerButtonStyle(isOn: isOn, isLit: isLit, isTinted: isOn && !lightsUp))
         .animation(.easeOut(duration: 0.2), value: isLit)
         // Without this, a clicked button jumps to where the controls are sliding, as clicks turn its animations off.
         .geometryGroup()

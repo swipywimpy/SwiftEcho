@@ -513,6 +513,8 @@ struct PlayerButtonStyle: ButtonStyle {
     var isSecondary = false
     /// White, with a dark symbol.
     var isLit = false
+    /// Gives the symbol the accent colour.
+    var isTinted = false
 
     func makeBody(configuration: Configuration) -> some View {
         PlayerButton(configuration: configuration, style: self)
@@ -529,6 +531,7 @@ struct PlayerButtonStyle: ButtonStyle {
                 .foregroundStyle(
                     style.isLit
                         ? AnyShapeStyle(.black.opacity(0.75))
+                        : style.isTinted ? AnyShapeStyle(Color.accentColor)
                         : AnyShapeStyle(.primary.opacity(!isEnabled ? 0.3 : style.isSecondary && !style.isOn ? 0.5 : 1))
                 )
                 .frame(width: style.size, height: style.size)
