@@ -88,7 +88,7 @@ struct HidePlayerButton: View {
     @Environment(NavigationModel.self) private var navigation
 
     var body: some View {
-        Button("Hide Full Player", systemImage: "chevron.down") { navigation.showsPlayer = false }
+        Button("Hide Full Player", systemImage: "xmark") { navigation.showsPlayer = false }
             .labelStyle(.iconOnly)
             .font(.system(size: 14, weight: .semibold))
             .buttonStyle(Style())
