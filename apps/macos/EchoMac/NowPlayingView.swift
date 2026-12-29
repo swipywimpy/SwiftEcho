@@ -75,7 +75,10 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 24)
                 .frame(height: 76)
                 .clearGlass(in: .capsule)
-                if let quality = player.audioQuality { AudioQualityMenu(quality: quality) }
+                HStack(spacing: 8) {
+                    if let quality = player.audioQuality { AudioQualityMenu(quality: quality) }
+                    if let outputs = player.audioOutputs, !outputs.devices.isEmpty { AudioOutputMenu(outputs: outputs) }
+                }
             }
         }
     }
@@ -239,6 +242,33 @@ private struct AudioQualityMenu: View {
             Text(title)
             if let details { Text(details) }
         }
+    }
+}
+
+/// Moves SwiftEcho's own sound, not the rest of the Mac's.
+private struct AudioOutputMenu: View {
+    @Environment(PlayerModel.self) private var player
+    let outputs: EchoAudioOutputs
+
+    var body: some View {
+        Menu {
+            Section("Audio Output") {
+                choice("System Default", id: nil)
+                ForEach(outputs.devices, id: \.id) { choice($0.title, id: $0.id) }
+            }
+        } label: {
+            Label("Audio Output", systemImage: "headphones").labelStyle(.iconOnly)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(GlassPillButtonStyle())
+        .fixedSize()
+        .help("Audio Output")
+        .accessibilityLabel("Audio Output")
+    }
+
+    private func choice(_ title: String, id: String?) -> some View {
+        Toggle(title, isOn: Binding(get: { outputs.selectedId == id }, set: { _ in player.selectAudioOutput(id) }))
     }
 }
 

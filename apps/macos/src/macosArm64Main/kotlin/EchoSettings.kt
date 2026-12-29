@@ -8,6 +8,7 @@ import dev.brahmkshatriya.echo.app.settings.ReplayGainMode
 import dev.brahmkshatriya.echo.app.settings.StreamQualityPreference
 import dev.brahmkshatriya.echo.app.settings.createAppSettingsStore
 import dev.brahmkshatriya.kaudiooutput.AudioOutputSelection
+import dev.brahmkshatriya.kaudiooutput.AudioOutputState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -62,11 +63,7 @@ class EchoSettings internal constructor(
                     preampDb = settings.replayGainPreampDb,
                     untaggedPreampDb = settings.replayGainFallbackPreampDb,
                     preventsClipping = settings.replayGainPreventClipping,
-                    outputs = if (output.selection == AudioOutputSelection.Direct) {
-                        output.devices.map { EchoOption(it.id, it.name, null) }
-                    } else {
-                        emptyList()
-                    },
+                    outputs = output.options(),
                     outputId = output.selectedDeviceId,
                 )
             }.distinctUntilChanged().collect { onChange(it) }
@@ -108,3 +105,7 @@ class EchoSettings internal constructor(
         )
     }
 }
+
+/** Empty when the system alone decides where sound goes. */
+internal fun AudioOutputState.options(): List<EchoOption> =
+    if (selection == AudioOutputSelection.Direct) devices.map { EchoOption(it.id, it.name, null) } else emptyList()

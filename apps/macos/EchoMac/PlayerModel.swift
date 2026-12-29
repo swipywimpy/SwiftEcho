@@ -34,6 +34,7 @@ final class PlayerModel {
     private(set) var canStartRadio = false
     private(set) var canShare = false
     private(set) var audioQuality: EchoAudioQuality?
+    private(set) var audioOutputs: EchoAudioOutputs?
     /// Set while what plays has a picture. Extensions don't always say so, which is why the player itself is asked.
     private(set) var video: Video?
     /// Echo's colours for what the video shows, while `followVideoColors` runs.
@@ -105,6 +106,9 @@ final class PlayerModel {
             },
             engine.observeAudioQuality { [weak self] quality in
                 MainActor.assumeIsolated { self?.audioQuality = quality }
+            },
+            engine.observeAudioOutputs { [weak self] outputs in
+                MainActor.assumeIsolated { self?.audioOutputs = outputs }
             },
             engine.observeVideoPlayer { [weak self] player in
                 MainActor.assumeIsolated { self?.watchVideo(of: player) }
@@ -192,6 +196,8 @@ final class PlayerModel {
     func startRadio() { engine.startTrackRadio() }
     func copyLink() { engine.fetchTrackUrl(onUrl: NSPasteboard.copy) }
     func selectAudioQuality(_ id: String) { engine.selectAudioQuality(id: id) }
+    /// Nil follows the system.
+    func selectAudioOutput(_ id: String?) { engine.selectAudioOutput(id: id) }
     func selectAutoAudioQuality() { engine.selectAutoAudioQuality() }
     func setVolume(_ volume: Double) { engine.setVolume(volume: Float(volume)) }
     func setAppInForeground(_ foreground: Bool) { engine.setAppInForeground(foreground: foreground) }

@@ -47,6 +47,14 @@ data class EchoAudioQualityOption(
     val isPlaying: Boolean,
 )
 
+/** Where sound can go. */
+data class EchoAudioOutputs(
+    /** Empty when the system alone decides. */
+    val devices: List<EchoOption>,
+    /** Null follows the system. */
+    val selectedId: String?,
+)
+
 enum class EchoRepeatMode { Off, All, One }
 
 data class EchoTimeline(

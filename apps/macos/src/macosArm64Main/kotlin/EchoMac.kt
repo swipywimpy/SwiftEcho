@@ -22,14 +22,15 @@ import dev.brahmkshatriya.echo.app.ui.player.components.formatQualityOptionTitle
 import dev.brahmkshatriya.echo.extensions.kmplayer.avPlayer
 import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
 import dev.brahmkshatriya.echo.extensions.kmplayer.registerVideoSurface
+import dev.brahmkshatriya.echo.models.Capability
+import dev.brahmkshatriya.echo.models.ItemAction
 import dev.brahmkshatriya.echo.offline.MusicRoot
 import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
 import dev.brahmkshatriya.echo.offline.OfflineLibraryController
 import dev.brahmkshatriya.echo.offline.offlineBuiltInExtension
 import dev.brahmkshatriya.echo.offline.source.NativeLocalMusicSource
-import dev.brahmkshatriya.echo.models.Capability
-import dev.brahmkshatriya.echo.models.ItemAction
 import dev.brahmkshatriya.echo.runCatchingNonCancellation
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,7 +51,6 @@ import platform.Foundation.NSData
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSURL
 import platform.posix.setenv
-import kotlin.time.Duration.Companion.milliseconds
 
 private const val SHUTDOWN_TIMEOUT_MS = 1_500L
 
@@ -130,6 +131,14 @@ class EchoMac(resourceRoot: String, dataName: String) {
     /** Null while nothing is loaded. */
     fun observeAudioQuality(onChange: (EchoAudioQuality?) -> Unit): EchoSubscription =
         observe(::audioQuality, onChange)
+
+    fun observeAudioOutputs(onChange: (EchoAudioOutputs) -> Unit): EchoSubscription {
+        val job = scope.launch {
+            session.audioOutputs.state.map { EchoAudioOutputs(it.options(), it.selectedDeviceId) }.distinctUntilChanged()
+                .collect { onChange(it) }
+        }
+        return EchoSubscription { job.cancel() }
+    }
 
     /** The player behind what is playing. It changes between songs, and may not have a picture. */
     fun observeVideoPlayer(onChange: (AVPlayer?) -> Unit): EchoSubscription =
@@ -490,6 +499,9 @@ class EchoMac(resourceRoot: String, dataName: String) {
     }
 
     fun selectAudioQuality(id: String) = session.selectQuality(session.currentEntryId, id)
+
+    /** Null follows the system. */
+    fun selectAudioOutput(id: String?) = session.selectAudioOutput(id)
 
     fun selectAutoAudioQuality() = session.selectAutoQuality(session.currentEntryId)
 
