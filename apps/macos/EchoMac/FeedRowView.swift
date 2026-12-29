@@ -124,7 +124,11 @@ struct FeedRowView: View {
                 spacing: 0
             ) {
                 ForEach(Array(row.cards.enumerated()), id: \.element.id) { index, card in
-                    TrackRowView(feed: feed, card: card, style: trackStyle, position: index + 1)
+                    if card.kind == .track {
+                        TrackRowView(feed: feed, card: card, style: trackStyle, position: index + 1)
+                    } else {
+                        MediaRowView(feed: feed, card: card)
+                    }
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
@@ -308,6 +312,59 @@ private struct TrackRowView: View {
     }
 }
 
+/// An album, artist, playlist or radio among tracks, told apart by the symbol before its name. Artists are round.
+private struct MediaRowView: View {
+    @Environment(NavigationModel.self) private var navigation
+    @State private var isHovered = false
+    let feed: FeedModel
+    let card: EchoMediaCard
+
+    var body: some View {
+        Button {
+            if let page = card.page { navigation.open(page) } else { feed.play(card) }
+        } label: {
+            HStack(spacing: 10) {
+                ArtworkImage(uri: card.artworkUri, headers: card.artworkHeaders, symbol: card.kind.symbol, maxPixels: 96)
+                    .frame(width: 40, height: 40)
+                    .clipShape(card.kind == .artist ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 5)))
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        if card.kind != .artist {
+                            Image(systemName: card.kind.symbol).foregroundStyle(.secondary)
+                        }
+                        Text(card.title)
+                    }
+                    if let subtitle = card.subtitle {
+                        Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 40)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 52)
+            .background(isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // Over the button rather than in it, so it can play what the row would open.
+        .overlay(alignment: .trailing) {
+            if card.isPlayable {
+                Button { feed.play(card) } label: {
+                    Image(systemName: "play.fill").frame(width: 32, height: 32).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(isHovered ? .primary : .secondary)
+                .help("Play")
+                .accessibilityLabel("Play \(card.title)")
+            }
+        }
+        .onHover { isHovered = $0 }
+        .contextMenu { TrackMenuItems(feed: feed, card: card) }
+        .accessibilityLabel(card.accessibilityName)
+    }
+}
+
 private struct TrackMenuItems: View {
     let feed: FeedModel
     let card: EchoMediaCard
@@ -460,7 +517,7 @@ extension EchoCardKind {
         switch self {
         case .album: "square.stack"
         case .artist: "music.mic"
-        case .playlist: "music.note.list"
+        case .playlist: if #available(macOS 26, *) { "music.note.square.stack" } else { "music.note.list" }
         case .radio: "dot.radiowaves.left.and.right"
         case .category: "square.grid.2x2"
         default: "music.note"

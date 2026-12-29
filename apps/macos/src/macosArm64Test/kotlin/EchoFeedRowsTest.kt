@@ -31,6 +31,16 @@ class EchoFeedRowsTest {
     }
 
     @Test
+    fun searchResultsStayOneListInOrder() {
+        val found = FeedUiState(displayItems = listOf(loose("a"), StandardFeedItem.Media(album("b")), loose("c")))
+        val row = buildFeedRows(found, "test", QueueSource.Search("test", "song")).single()
+        assertEquals(EchoRowKind.Tracks, row.kind)
+        assertEquals(listOf("Song a", "Album b", "Song c"), row.cards.map { it.title })
+        // Without a query there is something to browse, with covers.
+        assertEquals(3, buildFeedRows(found, "test", QueueSource.Search("test", "")).size)
+    }
+
+    @Test
     fun repeatedIdsStayApart() {
         val rows = rows(
             StandardFeedItem.Section("same", "One", items = listOf(track("a"), track("a"))),
