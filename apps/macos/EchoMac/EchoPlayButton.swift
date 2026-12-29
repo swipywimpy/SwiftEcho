@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Echo's own play button: its flower logo while paused, which twists into a rounded square to play.
-/// The shapes, sizes and springs match MorphingProgressIconButton in the Compose app.
+/// The shapes, sizes and springs match MorphingProgressIconButton in the Compose app, but for a smaller square.
 struct EchoPlayButton: View {
     let isPlaying: Bool
     let isLoading: Bool
@@ -113,6 +113,14 @@ private enum Metrics {
     static let stroke = 3.5
     static let gap = 4.25
     static let symbol = 30.0
+    /// The square, once the ring around it is gone.
+    static let square = 41.0
+
+    /// How much of its full size the button takes up. Only the square is smaller, and never while it has its ring.
+    static func scale(stage: Double, ring: Double) -> Double {
+        let squareness = 1 - min(max(stage, 0), 1), bareness = 1 - min(max(ring, 0), 1)
+        return 1 - (1 - square / size) * squareness * bareness
+    }
 }
 
 /// The solid middle. It grows over the ring's place as the ring thins out.
@@ -129,7 +137,7 @@ private struct EchoFill: Shape {
     func path(in rect: CGRect) -> Path {
         let size = min(rect.width, rect.height)
         let inset = (Metrics.stroke + Metrics.gap) * size / Metrics.size * min(max(ring, 0), 1)
-        return Contour.path(stage: stage, flower: .flower, in: rect, diameter: size - 2 * inset)
+        return Contour.path(stage: stage, flower: .flower, in: rect, diameter: size * Metrics.scale(stage: stage, ring: ring) - 2 * inset)
     }
 }
 
@@ -149,7 +157,7 @@ private struct EchoRing: Shape {
         let size = min(rect.width, rect.height)
         let width = Metrics.stroke * size / Metrics.size * min(max(ring, 0), 1)
         guard width > 0.01 else { return Path() }
-        let whole = Contour.path(stage: stage, flower: .ringFlower, in: rect, diameter: size - width)
+        let whole = Contour.path(stage: stage, flower: .ringFlower, in: rect, diameter: size * Metrics.scale(stage: stage, ring: ring) - width)
         var drawn = whole
         if sweep < 1 {
             drawn = whole.trimmedPath(from: start, to: min(start + sweep, 1))
