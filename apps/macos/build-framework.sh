@@ -47,6 +47,9 @@ for required in values/strings.commonMain.cvr files/wasm/runtime.tsv; do
     fi
 done
 
-# The commit the app shows in its sidebar. Building outside a Git checkout leaves it empty.
-git describe --always --abbrev=8 --exclude '*' --dirty=+ \
-    > "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/commit.txt" 2>/dev/null || true
+# The commit the app shows in its sidebar, then the original Echo's newest commit in it, which the About window adds.
+# Building outside a Git checkout leaves them empty.
+{
+    git describe --always --abbrev=8 --exclude '*' --dirty=+ || echo
+    base=$(git merge-base HEAD origin/compose) && git rev-parse --short=8 "$base"
+} > "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/commit.txt" 2>/dev/null || true

@@ -77,13 +77,21 @@ private struct SourcePicker: View {
 enum AppBuild {
     /// The bundle's own version number is that of the Echo release it is based on.
     static var version: String {
-        let echo = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        return [commit, "Based on Echo \(echo)"].compactMap(\.self).joined(separator: "\n")
+        let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let echo = "Based on Echo \(number)" + (echoCommit.map { " (\($0))" } ?? "")
+        return [commit, echo].compactMap(\.self).joined(separator: "\n")
     }
 
-    /// Written by build-framework.sh. Ends in "+" when the build has changes that aren't committed.
-    static let commit: String? = Bundle.main.url(forResource: "commit", withExtension: "txt")
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .flatMap { $0.isEmpty ? nil : $0 }
+    /// Ends in "+" when the build has changes that aren't committed.
+    static let commit = line(0)
+    /// The original Echo's newest commit that this app contains.
+    private static let echoCommit = line(1)
+
+    /// From the file written by build-framework.sh.
+    private static func line(_ index: Int) -> String? {
+        guard let url = Bundle.main.url(forResource: "commit", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let lines = text.components(separatedBy: .newlines)
+        return lines.indices.contains(index) && !lines[index].isEmpty ? lines[index] : nil
+    }
 }
