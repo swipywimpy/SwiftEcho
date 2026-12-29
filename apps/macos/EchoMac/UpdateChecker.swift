@@ -68,7 +68,9 @@ final class UpdateChecker {
                 NSWorkspace.shared.open(URL(string: "https://github.com/\(Self.repository)/releases/latest")!)
             }
         }
-        if let window = NSApp.mainWindow {
+        alert.window.preventsApplicationTerminationWhenModal = false
+        // Right after launch, no window counts as the main one yet.
+        if let window = NSApp.mainWindow ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
             alert.beginSheetModal(for: window, completionHandler: answer)
         } else {
             answer(alert.runModal())
