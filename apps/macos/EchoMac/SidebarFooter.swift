@@ -78,7 +78,7 @@ enum AppBuild {
     /// The bundle's own version number is that of the Echo release it is based on.
     static var version: String {
         let echo = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        return [commit, "based on Echo \(echo)"].compactMap(\.self).joined(separator: " ")
+        return [commit, "Based on Echo \(echo)"].compactMap(\.self).joined(separator: "\n")
     }
 
     /// Written by build-framework.sh. Ends in "+" when the build has changes that aren't committed.
