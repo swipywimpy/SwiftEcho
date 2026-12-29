@@ -397,23 +397,76 @@ private struct LineSlider: View {
             }
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { drag in
-                        isDragging = true
-                        onChange(fraction(drag.location.x), false)
-                    }
-                    .onEnded { drag in
-                        isDragging = false
-                        onChange(fraction(drag.location.x), true)
-                    }
-            )
+            .overlay {
+                DragArea { x, isFinal in
+                    isDragging = !isFinal
+                    onChange(fraction(x), isFinal)
+                }
+            }
         }
         .frame(height: hitHeight ?? height + 7)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.15), value: isActive)
         .accessibilityRepresentation {
             Slider(value: Binding(get: { value }, set: { onChange($0, true) }), in: 0...1) { Text(label) }
+        }
+    }
+}
+
+/// Reports where the pointer is, from the press to the release, and keeps the window still meanwhile.
+private struct DragArea: NSViewRepresentable {
+    let onDrag: (_ x: Double, _ isFinal: Bool) -> Void
+
+    func makeNSView(context: Context) -> Area { Area() }
+
+    func updateNSView(_ view: Area, context: Context) {
+        view.onDrag = onDrag
+        view.isEnabled = context.environment.isEnabled
+    }
+
+    final class Area: NSView {
+        var onDrag: ((Double, Bool) -> Void)?
+        var isEnabled = true
+        private var isPointerInside = false { didSet { holdWindow() } }
+        private var isDragging = false { didSet { holdWindow() } }
+
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        /// In the title bar, the system starts to move the window before the app hears of the press.
+        private func holdWindow() { window?.isMovable = !isPointerInside && !isDragging }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            super.viewWillMove(toWindow: newWindow)
+            isPointerInside = false
+            isDragging = false
+        }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(
+                rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self
+            ))
+        }
+
+        override func mouseEntered(with event: NSEvent) { isPointerInside = true }
+        override func mouseExited(with event: NSEvent) { isPointerInside = false }
+
+        override func mouseDown(with event: NSEvent) {
+            isDragging = true
+            report(event, isFinal: false)
+        }
+
+        override func mouseDragged(with event: NSEvent) { report(event, isFinal: false) }
+
+        override func mouseUp(with event: NSEvent) {
+            isDragging = false
+            report(event, isFinal: true)
+        }
+
+        private func report(_ event: NSEvent, isFinal: Bool) {
+            if isEnabled { onDrag?(convert(event.locationInWindow, from: nil).x, isFinal) }
         }
     }
 }
