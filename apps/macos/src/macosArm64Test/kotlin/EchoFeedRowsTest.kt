@@ -4,6 +4,7 @@ import dev.brahmkshatriya.echo.app.playback.QueueMainTab
 import dev.brahmkshatriya.echo.app.playback.QueueSource
 import dev.brahmkshatriya.echo.app.ui.feed.FeedUiState
 import dev.brahmkshatriya.echo.models.Album
+import dev.brahmkshatriya.echo.models.Artist
 import dev.brahmkshatriya.echo.models.FeedItem
 import dev.brahmkshatriya.echo.models.Playability
 import dev.brahmkshatriya.echo.models.StandardFeedItem
@@ -38,6 +39,14 @@ class EchoFeedRowsTest {
         assertEquals(listOf("Song a", "Album b", "Song c"), row.cards.map { it.title })
         // Without a query there is something to browse, with covers.
         assertEquals(3, buildFeedRows(found, "test", QueueSource.Search("test", "")).size)
+    }
+
+    @Test
+    fun artistsListTheirAlbumsAndAlbumsKeepCovers() {
+        val feed = FeedUiState(displayItems = listOf(StandardFeedItem.Media(album("a")), StandardFeedItem.Media(album("b"))))
+        val artist = Artist(id = "x", name = "Artist")
+        assertEquals(EchoRowKind.Tracks, buildFeedRows(feed, "test", QueueSource.Media("test", artist)).single().kind)
+        assertEquals(EchoRowKind.Shelf, buildFeedRows(feed, "test", QueueSource.Media("test", album("x"))).single().kind)
     }
 
     @Test

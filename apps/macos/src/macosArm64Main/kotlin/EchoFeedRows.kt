@@ -33,8 +33,12 @@ private class FeedRowBuilder(
     private val items: List<FeedItem> = state.displayItems
     private val rows = mutableListOf<EchoFeedRow>()
 
-    /** What a search finds stays one list in the extension's order, whatever kinds it mixes. */
-    private val isSearchResult = source is QueueSource.Search && source.query.isNotBlank()
+    /** What a search finds, or an artist made, stays one list in the extension's order, whatever kinds it mixes. */
+    private val isList = when (source) {
+        is QueueSource.Search -> source.query.isNotBlank()
+        is QueueSource.Media -> source.item is Artist
+        else -> false
+    }
 
     fun build(): List<EchoFeedRow> {
         var index = 0
@@ -58,10 +62,10 @@ private class FeedRowBuilder(
                 is StandardFeedItem.Media -> {
                     val isTrack = item.item is Track
                     end = runEnd(index) {
-                        it is StandardFeedItem.Media && (isSearchResult || (it.item is Track) == isTrack)
+                        it is StandardFeedItem.Media && (isList || (it.item is Track) == isTrack)
                     }
                     addRow(
-                        index, item.id, if (isTrack || isSearchResult) EchoRowKind.Tracks else EchoRowKind.Shelf,
+                        index, item.id, if (isTrack || isList) EchoRowKind.Tracks else EchoRowKind.Shelf,
                         isGrid = true, cards = (index until end).map(::looseCard),
                     )
                 }

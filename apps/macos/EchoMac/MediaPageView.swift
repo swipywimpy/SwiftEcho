@@ -40,7 +40,7 @@ struct MediaPageView: View {
         }
         if state.hasRelated, let related = page.related.state {
             if related.tabs.count > 1 {
-                TabStrip(feed: page.related, state: related).padding(.top, 20)
+                TabStrip(feed: page.related, state: related).padding(.top, 20).padding(.bottom, 10)
             }
             // Beside a track list, having nothing more to show needs no message.
             if !related.rows.isEmpty || !state.hasTracks {

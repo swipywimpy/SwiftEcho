@@ -51,7 +51,7 @@ enum class EchoRowKind {
     /** Artwork cards, scrolling sideways unless [EchoFeedRow.isGrid]. */
     Shelf,
 
-    /** Compact rows: tracks, and in search results anything else that was found. */
+    /** Compact rows: tracks, and in search results and on artist pages anything else too. */
     Tracks,
 
     /** Coloured tiles that open another feed. */
