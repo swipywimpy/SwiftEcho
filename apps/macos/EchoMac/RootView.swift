@@ -29,7 +29,7 @@ struct RootView: View {
                 }
             }
             .focused($isSidebarFocused)
-            .safeAreaInset(edge: .bottom, spacing: 0) { SourcePicker() }
+            .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter() }
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
             .toolbar(removing: navigation.showsPlayer ? .sidebarToggle : nil)
         } detail: {
@@ -105,6 +105,18 @@ struct RootView: View {
 }
 
 /// Sits at the foot of the sidebar, where Music keeps the account.
+private struct SidebarFooter: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            SourcePicker()
+            AccountRow()
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .overlay(alignment: .top) { Divider() }
+    }
+}
+
 private struct SourcePicker: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
@@ -134,10 +146,7 @@ private struct SourcePicker: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
         .help("Choose which extension to browse")
-        .overlay(alignment: .top) { Divider() }
     }
 }
 
