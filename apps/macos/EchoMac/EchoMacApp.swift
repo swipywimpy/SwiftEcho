@@ -22,7 +22,7 @@ struct EchoMacApp: App {
                 .environment(delegate.navigation)
         }
         MenuBarExtra("SwiftEcho", image: "MenuBarIcon", isInserted: $showsMenuBarPlayer) {
-            MenuBarMenu(player: delegate.player)
+            MenuBarMenu(player: delegate.player, navigation: delegate.navigation)
         }
         .menuBarExtraStyle(.menu)
     }
@@ -121,6 +121,7 @@ struct PlayerCommands: Commands {
             }
             Divider()
         }
+        CommandMenu("Account") { AccountMenu(player: player, navigation: navigation) }
         CommandMenu("Playback") {
             Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }
                 .keyboardShortcut(.space, modifiers: [])

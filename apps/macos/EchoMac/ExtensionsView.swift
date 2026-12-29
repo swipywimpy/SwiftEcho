@@ -236,6 +236,11 @@ private struct ExtensionDetail: View {
             Text("You can add it again later.")
         }
         .sheet(item: $login) { LoginSheet(item: item, method: $0) }
+        .onChange(of: model.requestedLogin, initial: true) { _, request in
+            guard let request, request.extensionId == item.id else { return }
+            model.requestedLogin = nil
+            if let method = item.loginMethods.first(where: { $0.id == request.methodId }) { start(method) }
+        }
     }
 
     private var header: some View {
@@ -270,7 +275,7 @@ private struct ExtensionDetail: View {
                             model.perform(item.id) { model.engine.selectAccount(id: item.id, accountId: account.id, onFinished: $0) }
                         }
                     }
-                    Button("Sign Out") {
+                    Button("Log Out") {
                         model.perform(item.id) { model.engine.signOut(id: item.id, accountId: account.id, onFinished: $0) }
                     }
                 }
@@ -282,7 +287,7 @@ private struct ExtensionDetail: View {
             }
             ForEach(item.loginMethods, id: \.rowID) { method in
                 LabeledContent(method.title) {
-                    Button(item.accounts.isEmpty ? "Sign In…" : "Add Account…") { start(method) }
+                    Button(item.accounts.isEmpty ? "Log In…" : "Add Account…") { start(method) }
                 }
             }
             .disabled(!item.isLoaded)
@@ -330,7 +335,7 @@ private struct LoginSheet: View {
                             }
                         }
                     } label: {
-                        Text("Sign in in your browser")
+                        Text("Log in in your browser")
                         Text("Then copy the address of the page you end up on.")
                     }
                     TextField("Address", text: $callback)
@@ -345,7 +350,7 @@ private struct LoginSheet: View {
                     }
                 }
             } header: {
-                Text("Sign In to \(item.name)")
+                Text("Log In to \(item.name)")
             } footer: {
                 if let error { Text(error).foregroundStyle(.red) }
             }
@@ -360,7 +365,7 @@ private struct LoginSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Sign In", action: send).disabled(!isComplete || isSending)
+                Button("Log In", action: send).disabled(!isComplete || isSending)
             }
         }
     }

@@ -17,6 +17,13 @@ final class ExtensionsModel {
     private(set) var busy: Set<String> = []
     var error: String?
     var isAddingLink = false
+    /// A login chosen in a menu, for the Extensions page to start.
+    var requestedLogin: RequestedLogin?
+
+    struct RequestedLogin: Equatable {
+        let extensionId: String
+        let methodId: String
+    }
 
     @ObservationIgnored let engine: EchoExtensions
     @ObservationIgnored private let web = WebSessions()
@@ -49,12 +56,20 @@ final class ExtensionsModel {
     }
 
     /// Runs one engine call at a time for each `key`, and shows what goes wrong.
-    func perform(_ key: String, onSuccess: (() -> Void)? = nil, _ action: (@escaping (String?) -> Void) -> Void) {
+    func perform(
+        _ key: String, onSuccess: (() -> Void)? = nil, onFailure: (() -> Void)? = nil,
+        _ action: (@escaping (String?) -> Void) -> Void
+    ) {
         guard busy.insert(key).inserted else { return }
         action { [weak self] error in
             MainActor.assumeIsolated {
                 self?.busy.remove(key)
-                if let error { self?.error = error } else { onSuccess?() }
+                if let error {
+                    self?.error = error
+                    onFailure?()
+                } else {
+                    onSuccess?()
+                }
             }
         }
     }
