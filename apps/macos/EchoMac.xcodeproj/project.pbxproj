@@ -188,7 +188,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-3.0. Echo by Shivam Brahmkshatriya and contributors.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-3.0. Echo by Shivam Brahmkshatriya and contributors. SwiftEcho by swipywimpy and Claude.";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.swipywimpy.swiftecho;
 				PRODUCT_MODULE_NAME = EchoMacApp;
@@ -205,7 +205,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-3.0. Echo by Shivam Brahmkshatriya and contributors.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "GPL-3.0. Echo by Shivam Brahmkshatriya and contributors. SwiftEcho by swipywimpy and Claude.";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.swipywimpy.swiftecho;
 				PRODUCT_MODULE_NAME = EchoMacApp;
