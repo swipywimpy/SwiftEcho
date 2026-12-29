@@ -11,8 +11,8 @@ struct MenuBarMenu: View {
             NSApp.activate()
         }
         Divider()
-        Button("Next") { player.next() }.disabled(!player.canGoNext)
         Button(player.isPlaying ? "Pause" : "Play") { player.togglePlayPause() }.disabled(!player.hasMedia)
+        Button("Next") { player.next() }.disabled(!player.canGoNext)
         Button("Previous") { player.previous() }.disabled(!player.canGoPrevious)
         Divider()
         Button("Quit") { NSApp.terminate(nil) }
