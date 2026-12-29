@@ -7,9 +7,11 @@ struct AccountMenu: View {
     let player: PlayerModel
     let navigation: NavigationModel
 
-    private var model: ExtensionsModel { player.extensions }
+    private var actions: AccountActions {
+        AccountActions(player: player, navigation: navigation, openSettings: openSettings)
+    }
     private var extensions: [EchoExtensionInfo] {
-        model.installed.filter { $0.isEnabled && (!$0.accounts.isEmpty || !$0.loginMethods.isEmpty) }
+        player.extensions.installed.filter { $0.isEnabled && (!$0.accounts.isEmpty || !$0.loginMethods.isEmpty) }
     }
 
     var body: some View {
@@ -17,7 +19,7 @@ struct AccountMenu: View {
             Section(item.name) { content(item) }
         } else if extensions.isEmpty {
             Text("No Extensions With Accounts")
-            Button("Show Extensions in Settings…") { showSettings(nil) }
+            Button("Show Extensions in Settings…") { actions.showSettings(nil) }
         } else {
             ForEach(extensions, id: \.id) { item in
                 Menu(item.name) { content(item) }
@@ -26,14 +28,13 @@ struct AccountMenu: View {
     }
 
     @ViewBuilder private func content(_ item: EchoExtensionInfo) -> some View {
-        let isBusy = model.busy.contains(item.id) || item.isUpdating || !item.isLoaded
         Group {
             if !item.accounts.isEmpty {
                 Picker("Account", selection: Binding(
                     get: { item.accountId },
                     set: { account in
                         guard account != item.accountId else { return }
-                        perform(item) { model.engine.selectAccount(id: item.id, accountId: account, onFinished: $0) }
+                        actions.use(account, of: item)
                     }
                 )) {
                     ForEach(item.accounts, id: \.id) { Text($0.name).tag(Optional($0.id)) }
@@ -44,17 +45,15 @@ struct AccountMenu: View {
                 Divider()
             }
             ForEach(item.loginMethods, id: \.id) { method in
-                Button(loginTitle(item, method)) { logIn(item, method) }
+                Button(loginTitle(item, method)) { actions.logIn(item, method) }
             }
             ForEach(item.accounts, id: \.id) { account in
-                Button("Log Out of “\(account.name)”") {
-                    perform(item) { model.engine.signOut(id: item.id, accountId: account.id, onFinished: $0) }
-                }
+                Button("Log Out of “\(account.name)”") { actions.logOut(account, of: item) }
             }
         }
-        .disabled(isBusy)
+        .disabled(actions.isBusy(item))
         Divider()
-        Button("Show in Settings…") { showSettings(item) }
+        Button("Show in Settings…") { actions.showSettings(item) }
     }
 
     private func loginTitle(_ item: EchoExtensionInfo, _ method: EchoLoginMethod) -> LocalizedStringKey {
@@ -64,8 +63,31 @@ struct AccountMenu: View {
         }
         return item.accounts.isEmpty ? "Log In…" : "Add Account…"
     }
+}
 
-    private func logIn(_ item: EchoExtensionInfo, _ method: EchoLoginMethod) {
+/// What the account menu and sign-in messages have in common.
+@MainActor
+struct AccountActions {
+    let player: PlayerModel
+    let navigation: NavigationModel
+    let openSettings: OpenSettingsAction
+
+    private var model: ExtensionsModel { player.extensions }
+
+    func isBusy(_ item: EchoExtensionInfo) -> Bool {
+        model.busy.contains(item.id) || item.isUpdating || !item.isLoaded
+    }
+
+    /// Nil browses without an account.
+    func use(_ accountId: String?, of item: EchoExtensionInfo) {
+        perform(item) { model.engine.selectAccount(id: item.id, accountId: accountId, onFinished: $0) }
+    }
+
+    func logOut(_ account: EchoAccount, of item: EchoExtensionInfo) {
+        perform(item) { model.engine.signOut(id: item.id, accountId: account.id, onFinished: $0) }
+    }
+
+    func logIn(_ item: EchoExtensionInfo, _ method: EchoLoginMethod) {
         if method.kind == .web {
             NSApp.activate()
             perform(item) { model.engine.signInOnWeb(id: item.id, methodId: method.id, onFinished: $0) }
@@ -76,15 +98,15 @@ struct AccountMenu: View {
         }
     }
 
-    /// Settings also shows what went wrong.
-    private func perform(_ item: EchoExtensionInfo, _ action: (@escaping (String?) -> Void) -> Void) {
-        model.perform(item.id, onFailure: { showSettings(item) }, action)
-    }
-
-    private func showSettings(_ item: EchoExtensionInfo?) {
+    func showSettings(_ item: EchoExtensionInfo?) {
         if let item { model.selection = item.id }
         navigation.settingsTab = .extensions
         openSettings()
         NSApp.activate()
+    }
+
+    /// Settings also shows what went wrong.
+    private func perform(_ item: EchoExtensionInfo, _ action: (@escaping (String?) -> Void) -> Void) {
+        model.perform(item.id, onFailure: { showSettings(item) }, action)
     }
 }

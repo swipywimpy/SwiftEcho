@@ -71,12 +71,10 @@ struct FeedView: View {
            folders.folders.isEmpty || folders.isScanning {
             MusicFolderPrompt(folders: folders)
         } else if let error = state.errorTitle {
-            ContentUnavailableView {
-                Label("Couldn’t Load \(title)", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(error)
-            } actions: {
-                Button("Try Again") { feed.retry() }.glassButton()
+            LoadErrorView(
+                title: "Couldn’t Load \(title)", error: error, signInExtensionId: state.signInExtensionId
+            ) {
+                feed.retry()
             }
         } else if let emptyTitle = state.emptyTitle {
             ContentUnavailableView(
@@ -214,6 +212,11 @@ struct FeedRows: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .padding(40)
+        } else if let error = state.errorTitle, state.signInExtensionId != nil {
+            LoadErrorView(title: "Couldn’t Load", error: error, signInExtensionId: state.signInExtensionId) {
+                feed.retry()
+            }
+            .frame(maxWidth: .infinity)
         } else if let error = state.errorTitle {
             Text(error)
                 .foregroundStyle(.secondary)

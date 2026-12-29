@@ -80,6 +80,7 @@ class EchoMediaPage internal constructor(
             bannerHeaders = banner.displayHeaders(),
             isLoading = state.isLoadingDetails,
             errorTitle = state.detailsError?.title,
+            signInExtensionId = extensionId.takeIf { state.detailsError?.isLoginRequired == true },
             hasTracks = state.hasTracksSection,
             hasRelated = state.hasRelatedSection,
             canLike = state.supportsLike,

@@ -48,12 +48,10 @@ struct MediaPageView: View {
             }
         }
         if let error = state.errorTitle {
-            ContentUnavailableView {
-                Label("Couldn’t Load \(state.title)", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(error)
-            } actions: {
-                Button("Try Again") { page.refresh() }.glassButton()
+            LoadErrorView(
+                title: "Couldn’t Load \(state.title)", error: error, signInExtensionId: state.signInExtensionId
+            ) {
+                page.refresh()
             }
             .frame(maxWidth: .infinity)
         }

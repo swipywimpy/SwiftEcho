@@ -169,12 +169,8 @@ struct SearchView: View {
 
     @ViewBuilder private func message(_ state: EchoFeedState) -> some View {
         if let error = state.errorTitle {
-            ContentUnavailableView {
-                Label("Couldn’t Search", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(error)
-            } actions: {
-                Button("Try Again") { search.results.retry() }.glassButton()
+            LoadErrorView(title: "Couldn’t Search", error: error, signInExtensionId: state.signInExtensionId) {
+                search.results.retry()
             }
         } else if let title = state.emptyTitle {
             ContentUnavailableView(

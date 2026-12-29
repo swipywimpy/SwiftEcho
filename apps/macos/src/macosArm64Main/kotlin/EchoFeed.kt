@@ -247,6 +247,7 @@ private fun FeedSnapshot.toFeedState(): EchoFeedState {
         canFilter = state.buttons.search !is FeedSearch.Disabled && (rows.isNotEmpty() || isFiltered),
         filterText = state.searchQuery,
         errorTitle = error,
+        signInExtensionId = extensionId.takeIf { state.error?.isLoginRequired == true },
         emptyTitle = if (!isEmpty) null else if (isFiltered) "No Matches" else emptyTitle,
         emptyMessage = if (!isEmpty || isFiltered) null else emptyMessage,
         noticeTitle = (state.appendError ?: state.staleError)?.title,

@@ -39,6 +39,8 @@ class EchoFeedState internal constructor(
     val canFilter: Boolean,
     val filterText: String,
     val errorTitle: String?,
+    /** The extension to sign in to when that is what [errorTitle] is about. */
+    val signInExtensionId: String?,
     val emptyTitle: String?,
     val emptyMessage: String?,
     /** A failure that left [rows] usable, such as a failed refresh or a page that did not load. */
@@ -137,6 +139,8 @@ data class EchoMediaState(
     val bannerHeaders: Map<String, String>,
     val isLoading: Boolean,
     val errorTitle: String?,
+    /** The extension to sign in to when that is what [errorTitle] is about. */
+    val signInExtensionId: String?,
     val hasTracks: Boolean,
     val hasRelated: Boolean,
     val canLike: Boolean,
