@@ -86,7 +86,15 @@ struct MiniPlayerView: View {
             .help("Show Full Player")
             .accessibilityLabel("Show Full Player")
             VStack(alignment: .leading, spacing: 0) {
-                Text(player.title).fontWeight(.semibold)
+                HStack(spacing: 4) {
+                    Text(player.title).fontWeight(.semibold)
+                    if player.isLiked {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel("Liked")
+                    }
+                }
                 if !byline.isEmpty { Text(byline).font(.system(size: 12)).opacity(0.9) }
             }
             .lineLimit(1)

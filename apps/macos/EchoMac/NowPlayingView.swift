@@ -202,10 +202,11 @@ struct SeekBar: View {
     @Environment(PlayerModel.self) private var player
     @Environment(\.colorScheme) private var colorScheme
     var style = Style.full
-    /// Whether the song is being skipped through.
+    /// Whether the pointer is on the bar or dragging it.
     var isScrubbing = Binding.constant(false)
     /// Set while dragging, so engine updates do not move the bar under the pointer.
     @State private var scrubMs: Double?
+    @State private var isHovered = false
 
     private var position: Double { min(scrubMs ?? player.positionMs, player.durationMs) }
 
@@ -222,8 +223,10 @@ struct SeekBar: View {
                 }
             } else {
                 slider(height: style == .scrubbing ? 6 : style == .inline ? 4 : 2)
-                    // Constant, so the bar does not jump when it thickens.
-                    .frame(height: 14)
+                    .onHover {
+                        isHovered = $0
+                        updateScrubbing()
+                    }
                     .overlay(alignment: .topTrailing) {
                         if style == .inline {
                             HStack(spacing: 4) {
@@ -248,7 +251,6 @@ struct SeekBar: View {
                             .allowsHitTesting(false)
                         }
                     }
-                    .offset(y: style == .scrubbing ? -6 : 0)
             }
         }
         .font(.caption.monospacedDigit())
@@ -263,14 +265,20 @@ struct SeekBar: View {
             value: player.durationMs > 0 ? position / player.durationMs : 0,
             label: "Position",
             height: height,
+            // The line sits in the middle. The larger area lifts it, and still reaches the foot of the mini player.
+            hitHeight: style == .full ? nil : style == .scrubbing ? 26 : 14,
             fill: style == .full ? nil : colorScheme == .dark ? .white : .black
         ) { fraction, isFinal in
             let target = fraction * player.durationMs
             scrubMs = isFinal ? nil : target
-            isScrubbing.wrappedValue = !isFinal
+            updateScrubbing()
             if isFinal { player.seek(toMs: target) }
         }
         .disabled(player.durationMs <= 0)
+    }
+
+    private func updateScrubbing() {
+        isScrubbing.wrappedValue = player.durationMs > 0 && (isHovered || scrubMs != nil)
     }
 
     private func formatted(_ milliseconds: Double) -> String {
@@ -300,6 +308,7 @@ private struct LineSlider: View {
     let value: Double
     let label: LocalizedStringKey
     let height: Double
+    var hitHeight: Double?
     /// For the mini player, whose glass dims the system's own colours.
     var fill: Color?
     let onChange: (_ value: Double, _ isFinal: Bool) -> Void
@@ -335,7 +344,7 @@ private struct LineSlider: View {
                     }
             )
         }
-        .frame(height: height + 7)
+        .frame(height: hitHeight ?? height + 7)
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.15), value: isActive)
         .accessibilityRepresentation {
