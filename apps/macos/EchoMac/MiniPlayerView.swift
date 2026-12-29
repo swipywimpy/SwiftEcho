@@ -43,8 +43,7 @@ struct MiniPlayerView: View {
         .padding(.leading, 10)
         .padding(.trailing, 12)
         .frame(height: Self.height)
-        .darkGlass(in: .capsule)
-        .environment(\.colorScheme, .dark)
+        .playerGlass(in: .capsule)
         // Stops clicks between the controls from reaching the page behind the glass.
         .background { Button("") {}.buttonStyle(ClickShield()).focusable(false).accessibilityHidden(true) }
         .accessibilityElement(children: .contain)

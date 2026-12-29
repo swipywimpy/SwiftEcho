@@ -16,19 +16,8 @@ extension View {
     /// The see-through kind, for controls over artwork. The dimming keeps them readable.
     func clearGlass(in shape: some Shape) -> some View { modifier(ClearGlass(shape: shape)) }
 
-    /// Blurred and a little darkened, so white text stays readable over any artwork.
-    @ViewBuilder
-    func darkGlass(in shape: some Shape) -> some View {
-        if #available(macOS 26, *) {
-            glassEffect(.regular.interactive(), in: shape)
-                // Glass brightens itself over light artwork, so this holds it to a readable grey.
-                .background(.black.opacity(0.32), in: shape)
-        } else {
-            background { shape.fill(.ultraThinMaterial).overlay { shape.fill(.black.opacity(0.4)) } }
-                .overlay { shape.stroke(.white.opacity(0.12), lineWidth: 0.5) }
-                .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-        }
-    }
+    /// Blurred, and held dark or light to match the app, so text stays readable over any artwork.
+    func playerGlass(in shape: some Shape) -> some View { modifier(PlayerGlass(shape: shape)) }
 
     @ViewBuilder
     func glassButton(isProminent: Bool = false) -> some View {
@@ -94,6 +83,29 @@ private struct ClearGlass<S: Shape>: ViewModifier {
                 .background((colorScheme == .dark ? Color.black : .white).opacity(0.12), in: shape)
         } else {
             content.glass(in: shape)
+        }
+    }
+}
+
+private struct PlayerGlass<S: Shape>: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let shape: S
+
+    func body(content: Content) -> some View {
+        let isDark = colorScheme == .dark
+        if #available(macOS 26, *) {
+            content
+                .glassEffect(.regular.interactive(), in: shape)
+                // Glass takes on the brightness of the artwork behind it, so this evens that out.
+                .background(isDark ? .black.opacity(0.32) : .white.opacity(0.6), in: shape)
+        } else {
+            content
+                .background {
+                    shape.fill(.ultraThinMaterial)
+                        .overlay { shape.fill(isDark ? .black.opacity(0.4) : .white.opacity(0.5)) }
+                }
+                .overlay { shape.stroke(.primary.opacity(0.12), lineWidth: 0.5) }
+                .shadow(color: .black.opacity(isDark ? 0.25 : 0.15), radius: 10, y: 4)
         }
     }
 }
