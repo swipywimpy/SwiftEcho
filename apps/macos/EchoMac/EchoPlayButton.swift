@@ -57,6 +57,15 @@ private struct EchoPlayMark: View {
         _ring = State(initialValue: isPlaying && !isLoading ? 0 : 1)
     }
 
+    private func glassRing(@ViewBuilder mask: () -> some View) -> some View {
+        TintedGlass(shape: EchoRing(stage: stage, ring: ring, weight: ringWeight)).mask(mask)
+    }
+
+    /// In light mode the glass spreads past its shape, which shows on something this thin.
+    private func ringMask(start: Double = 0, sweep: Double = 1) -> EchoRing {
+        EchoRing(stage: stage, ring: ring, weight: colorScheme == .dark ? 1.5 : ringWeight, start: start, sweep: sweep)
+    }
+
     // Dark on light looks heavier than light on dark, so there the ring is finer.
     private var ringWeight: Double { colorScheme == .dark ? 1 : 0.75 }
     private var targetStage: Double { isPressed ? 1 : isPlaying ? 0 : 2 }
@@ -64,14 +73,14 @@ private struct EchoPlayMark: View {
 
     var body: some View {
         ZStack {
-            TintedGlass(shape: EchoRing(stage: stage, ring: ring, weight: ringWeight))
-                // In light mode the glass spreads past its shape, which shows on something this thin.
-                .mask { EchoRing(stage: stage, ring: ring, weight: colorScheme == .dark ? 1.5 : ringWeight) }
-                .opacity(isLoading ? 0.33 : 1)
+            glassRing { ringMask() }.opacity(isLoading ? 0.33 : 1)
             if isLoading {
-                TimelineView(.animation) { context in
-                    let arc = LoadingArc(at: context.date)
-                    EchoRing(stage: stage, ring: ring, weight: ringWeight, start: arc.start, sweep: arc.sweep)
+                // Only the mask moves. Reshaping the glass for every frame takes far more work.
+                glassRing {
+                    TimelineView(.animation(minimumInterval: 1 / 60)) { context in
+                        let arc = LoadingArc(at: context.date)
+                        ringMask(start: arc.start, sweep: arc.sweep)
+                    }
                 }
             }
             TintedGlass(shape: EchoFill(stage: stage, ring: ring))
@@ -213,8 +222,9 @@ private struct EchoRing: Shape {
             drawn = whole.trimmedPath(from: start, to: min(start + sweep, 1))
             if start + sweep > 1 { drawn.addPath(whole.trimmedPath(from: 0, to: start + sweep - 1)) }
         }
-        // The line overlaps itself at the notches. As one outline, no edge runs across the ring there.
-        return drawn.strokedPath(StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)).normalized(eoFill: false)
+        let line = drawn.strokedPath(StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        // It overlaps itself at the notches. As one outline, no edge of the glass runs across the ring there.
+        return sweep < 1 ? line : line.normalized(eoFill: false)
     }
 }
 
