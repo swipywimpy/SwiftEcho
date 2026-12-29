@@ -58,8 +58,9 @@ private struct SourcePicker: View {
                     ExtensionIcon(data: source?.icon, size: 30)
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    if let account {
-                        Text(account.name).lineLimit(1)
+                    // Extensions without accounts, like the local library, only have their name.
+                    if account != nil || source?.loginMethods.isEmpty == false {
+                        Text(account?.name ?? "Not Signed In").lineLimit(1)
                         Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     } else {
                         Text(name).lineLimit(1)
