@@ -15,6 +15,10 @@ struct FeedRowView: View {
     let feed: FeedModel
     let row: EchoFeedRow
     var trackStyle = TrackStyle.artwork
+    /// Lays every row out in full, so one scroll down the page passes everything.
+    var showsAll = false
+
+    private var isGrid: Bool { row.isGrid || showsAll }
 
     var body: some View {
         if !row.title.isEmpty { header }
@@ -59,7 +63,7 @@ struct FeedRowView: View {
         maxWidth: Double,
         @ViewBuilder card: @escaping (EchoMediaCard) -> some View
     ) -> some View {
-        if row.isGrid {
+        if isGrid {
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: 20, alignment: .top)],
                 alignment: .leading,
@@ -76,7 +80,7 @@ struct FeedRowView: View {
 
     /// Track lists scroll sideways in columns of four, unless the extension asks for a plain list.
     @ViewBuilder private var tracks: some View {
-        if row.isGrid || row.cards.count <= 4 {
+        if isGrid || row.cards.count <= 4 {
             // A page of tracks stays one list. A titled section fills wide windows with columns.
             LazyVGrid(
                 columns: [row.title.isEmpty ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 330), spacing: 12)],

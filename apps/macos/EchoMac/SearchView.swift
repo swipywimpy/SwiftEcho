@@ -157,7 +157,8 @@ struct SearchView: View {
         if let state = search.results.state {
             if state.tabs.count > 1 { TabStrip(feed: search.results, state: state).padding(.bottom, 10) }
             if !state.rows.isEmpty {
-                FeedRows(feed: search.results, state: state)
+                // Charts and the like are there to look through. Results stay short.
+                FeedRows(feed: search.results, state: state, showsAll: search.state?.query.isEmpty == true)
             } else {
                 message(state)
                     .frame(maxWidth: .infinity)

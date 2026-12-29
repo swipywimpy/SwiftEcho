@@ -184,9 +184,13 @@ struct FeedRows: View {
     let feed: FeedModel
     let state: EchoFeedState
     var trackStyle = TrackStyle.artwork
+    /// Whether rows are grids even where the extension asks for ones that scroll sideways.
+    var showsAll = false
 
     var body: some View {
-        ForEach(state.rows, id: \.id) { FeedRowView(feed: feed, row: $0, trackStyle: trackStyle) }
+        ForEach(state.rows, id: \.id) {
+            FeedRowView(feed: feed, row: $0, trackStyle: trackStyle, showsAll: showsAll)
+        }
         footer
     }
 
