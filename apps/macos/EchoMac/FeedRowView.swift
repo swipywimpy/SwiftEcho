@@ -19,13 +19,20 @@ struct FeedRowView: View {
     var showsAll = false
 
     private var isGrid: Bool { row.isGrid || showsAll }
+    /// Whether every card only says again what the header does, such as "Music Charts" under "Music Charts US".
+    private var repeatsHeader: Bool {
+        guard let subtitle = row.cards.first?.subtitle, !subtitle.isEmpty else { return false }
+        return row.title.localizedCaseInsensitiveContains(subtitle) && row.cards.allSatisfy { $0.subtitle == subtitle }
+    }
 
     var body: some View {
         if !row.title.isEmpty { header }
         switch row.kind {
         case .tracks: tracks
         case .categories: cards(minWidth: 180, maxWidth: 260) { CategoryTile(card: $0) }
-        case .shelf: cards(minWidth: 150, maxWidth: 210) { MediaCardView(feed: feed, card: $0) }
+        case .shelf:
+            let showsSubtitle = !repeatsHeader
+            cards(minWidth: 150, maxWidth: 210) { MediaCardView(feed: feed, card: $0, showsSubtitle: showsSubtitle) }
         default: EmptyView()
         }
     }
@@ -254,6 +261,7 @@ private struct MediaCardView: View {
     @State private var isHovered = false
     let feed: FeedModel
     let card: EchoMediaCard
+    var showsSubtitle = true
 
     private var isCurrent: Bool { card.trackKey != nil && card.trackKey == player.trackKey }
     private var isArtist: Bool { card.kind == .artist }
@@ -272,7 +280,7 @@ private struct MediaCardView: View {
                 Text(card.title)
                     .fontWeight(.medium)
                     .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                if let subtitle = card.subtitle {
+                if showsSubtitle, let subtitle = card.subtitle {
                     Text(subtitle).font(.callout).foregroundStyle(.secondary)
                 }
             }
