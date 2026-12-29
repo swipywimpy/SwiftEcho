@@ -34,7 +34,7 @@ struct MiniPlayerView: View {
 
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
-    @State private var isCenterHovered = false
+    @State private var isCoverHovered = false
     @State private var isScrubbing = false
 
     var body: some View {
@@ -74,7 +74,7 @@ struct MiniPlayerView: View {
                 ArtworkView(image: player.artwork, cornerRadius: 4)
                     .frame(width: 34, height: 34)
                     .overlay {
-                        if isCenterHovered, !isScrubbing {
+                        if isCoverHovered, !isScrubbing {
                             RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.45))
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.system(size: 12, weight: .bold))
@@ -83,6 +83,7 @@ struct MiniPlayerView: View {
                     }
             }
             .buttonStyle(.plain)
+            .onHover { hovering in withAnimation(.smooth(duration: 0.2)) { isCoverHovered = hovering } }
             .help("Show Full Player")
             .accessibilityLabel("Show Full Player")
             VStack(alignment: .leading, spacing: 0) {
@@ -98,8 +99,6 @@ struct MiniPlayerView: View {
                 if !byline.isEmpty { Text(byline).font(.system(size: 12)).opacity(0.9) }
             }
             .lineLimit(1)
-            // Makes way for the times.
-            .padding(.trailing, isCenterHovered ? 88 : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
             TrackMenu()
         }
@@ -121,11 +120,9 @@ struct MiniPlayerView: View {
         .allowsHitTesting(!isScrubbing)
         // Runs along the foot of the bar, from the artwork to the menu.
         .overlay(alignment: .bottom) { 
-            SeekBar(style: isScrubbing ? .scrubbing : isCenterHovered ? .inline : .line, isScrubbing: $isScrubbing)
+            SeekBar(style: isScrubbing ? .scrubbing : .line, isScrubbing: $isScrubbing)
         }
         .animation(.smooth(duration: 0.2), value: isScrubbing)
-        .contentShape(.rect)
-        .onHover { hovering in withAnimation(.smooth(duration: 0.2)) { isCenterHovered = hovering } }
     }
 }
 

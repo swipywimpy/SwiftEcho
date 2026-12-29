@@ -193,8 +193,6 @@ struct SeekBar: View {
         case full
         /// Only a thin line.
         case line
-        /// A thicker line, with the times above its end.
-        case inline
         /// A thick line, with the times above both ends.
         case scrubbing
     }
@@ -222,21 +220,10 @@ struct SeekBar: View {
                     }
                 }
             } else {
-                slider(height: style == .scrubbing ? 6 : style == .inline ? 4 : 2)
+                slider(height: style == .scrubbing ? 6 : 2)
                     .onHover {
                         isHovered = $0
                         updateScrubbing()
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if style == .inline {
-                            HStack(spacing: 4) {
-                                elapsed
-                                Text("/")
-                                remaining
-                            }
-                            .offset(x: -36, y: -14)
-                            .allowsHitTesting(false)
-                        }
                     }
                     .overlay {
                         if style == .scrubbing {
