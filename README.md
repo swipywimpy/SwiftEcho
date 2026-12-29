@@ -5,7 +5,7 @@ works with its `.ewasm` extensions, but replaces the interface with one written 
 
 SwiftEcho is not an official Echo app. Please report its problems [here](https://github.com/swipywimpy/SwiftEcho/issues), not to Echo's developers.
 
-## What it does
+## What it can do
 
 - Plays music from Echo's extensions, from folders, and from local files
 - Plays videos too, in the full player and the small one
