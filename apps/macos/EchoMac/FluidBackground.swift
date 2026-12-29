@@ -31,19 +31,29 @@ private struct FluidSurface: NSViewRepresentable {
 
     func makeCoordinator() -> FluidRenderer { FluidRenderer(motion: motion) }
 
-    func makeNSView(context: Context) -> FluidView { FluidView(renderer: context.coordinator) }
+    func makeNSView(context: Context) -> MetalBackdropView { MetalBackdropView(renderer: context.coordinator) }
 
-    func updateNSView(_ view: FluidView, context: Context) {
+    func updateNSView(_ view: MetalBackdropView, context: Context) {
         context.coordinator.show(colors)
         view.isMoving = isMoving
         view.redraw()
     }
 
-    static func dismantleNSView(_ view: FluidView, coordinator: FluidRenderer) { view.isMoving = false }
+    static func dismantleNSView(_ view: MetalBackdropView, coordinator: FluidRenderer) { view.isMoving = false }
 }
 
-private final class FluidView: NSView {
-    private let renderer: FluidRenderer
+/// Draws the frames of a `MetalBackdropView`.
+@MainActor
+protocol BackdropRenderer: AnyObject {
+    var device: (any MTLDevice)? { get }
+    func draw(in layer: CAMetalLayer, isMoving: Bool)
+    /// Nothing moves or can be seen for now.
+    func rest()
+}
+
+final class MetalBackdropView: NSView {
+    private let renderer: any BackdropRenderer
+    private let maximumFrameRate: Float
     private let metalLayer = CAMetalLayer()
     /// Runs only while the view can be seen.
     private var link: CADisplayLink?
@@ -52,12 +62,13 @@ private final class FluidView: NSView {
     var isMoving = false {
         didSet {
             link?.isPaused = !isMoving
-            if !isMoving { renderer.stopListening() }
+            if !isMoving { renderer.rest() }
         }
     }
 
-    init(renderer: FluidRenderer) {
+    init(renderer: any BackdropRenderer, maximumFrameRate: Float = 60) {
         self.renderer = renderer
+        self.maximumFrameRate = maximumFrameRate
         super.init(frame: .zero)
         metalLayer.device = renderer.device
         metalLayer.pixelFormat = .bgra8Unorm
@@ -75,9 +86,9 @@ private final class FluidView: NSView {
         link = nil
         observer.map(NotificationCenter.default.removeObserver)
         observer = nil
-        guard let window else { return renderer.stopListening() }
+        guard let window else { return renderer.rest() }
         link = displayLink(target: self, selector: #selector(step))
-        link?.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link?.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: maximumFrameRate, preferred: maximumFrameRate)
         link?.isPaused = !isMoving
         link?.add(to: .main, forMode: .common)
         // The next frame starts it again.
@@ -85,7 +96,7 @@ private final class FluidView: NSView {
             forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                if self?.window?.occlusionState.contains(.visible) != true { self?.renderer.stopListening() }
+                if self?.window?.occlusionState.contains(.visible) != true { self?.renderer.rest() }
             }
         }
         resize()
@@ -97,7 +108,7 @@ private final class FluidView: NSView {
     }
 
     private func resize() {
-        // The bands are soft, so a third of the pixels is enough. The layer scales them up smoothly.
+        // Backdrops are soft, so a third of the pixels is enough. The layer scales them up smoothly.
         let scale = (window?.backingScaleFactor ?? 2) / 3
         func pixels(_ length: Double) -> Double { min(max((length * scale).rounded(.down), 1), 780) }
         metalLayer.drawableSize = CGSize(width: pixels(bounds.width), height: pixels(bounds.height))
@@ -111,7 +122,7 @@ private final class FluidView: NSView {
 }
 
 @MainActor
-private final class FluidRenderer {
+private final class FluidRenderer: BackdropRenderer {
     let device = MTLCreateSystemDefaultDevice()
     private let motion: EchoFluid?
     private lazy var queue = device?.makeCommandQueue()
@@ -136,7 +147,7 @@ private final class FluidRenderer {
         return values
     }()
 
-    func stopListening() {
+    func rest() {
         guard isListening else { return }
         isListening = false
         lastFrame = nil
@@ -242,23 +253,31 @@ private enum FilmGrain {
     }()
 }
 
-/// Echo's WavyGrainyShader in Metal. Compiled by the app, as Xcode only can with an extra download.
+extension MTLDevice {
+    /// Compiled by the app, as Xcode only can with an extra download.
+    func backdropPipeline(source: String, vertex: String, fragment: String) -> (any MTLRenderPipelineState)? {
+        do {
+            let library = try makeLibrary(source: source, options: nil)
+            let descriptor = MTLRenderPipelineDescriptor()
+            descriptor.vertexFunction = library.makeFunction(name: vertex)
+            descriptor.fragmentFunction = library.makeFunction(name: fragment)
+            descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+            return try makeRenderPipelineState(descriptor: descriptor)
+        } catch {
+            NSLog("The player's shader did not compile: \(error)")
+            return nil
+        }
+    }
+}
+
+/// Echo's WavyGrainyShader in Metal.
 @MainActor
 private enum FluidShader {
     private static var cached: (any MTLRenderPipelineState)?
 
     static func pipeline(for device: any MTLDevice) -> (any MTLRenderPipelineState)? {
         if let cached { return cached }
-        do {
-            let library = try device.makeLibrary(source: source, options: nil)
-            let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.vertexFunction = library.makeFunction(name: "fluidVertex")
-            descriptor.fragmentFunction = library.makeFunction(name: "fluidFragment")
-            descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
-            cached = try device.makeRenderPipelineState(descriptor: descriptor)
-        } catch {
-            NSLog("The player's shader did not compile: \(error)")
-        }
+        cached = device.backdropPipeline(source: source, vertex: "fluidVertex", fragment: "fluidFragment")
         return cached
     }
 

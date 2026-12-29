@@ -34,12 +34,15 @@ enum AppPreference {
     }
 }
 
-/// What the full player is painted with. All but the first are the original Echo's.
+/// What the full player is painted with. All but the first two are the original Echo's.
 enum PlayerStyle: String, CaseIterable {
-    case blur, colorful, surface, shader
+    case swirl, blur, colorful, surface, shader
+
+    static let standard = PlayerStyle.swirl
 
     var title: LocalizedStringKey {
         switch self {
+        case .swirl: "Swirl"
         case .blur: "Blur"
         case .colorful: "Colorful"
         case .surface: "Surface"

@@ -175,6 +175,18 @@ final class VideoSampler {
 
     func stop() { item.remove(output) }
 
+    /// The current picture. Nil until there is one.
+    func image() -> NSImage? {
+        guard let pixels = pixels(), let provider = CGDataProvider(data: pixels as CFData) else { return nil }
+        let image = CGImage(
+            width: Self.width, height: Self.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Self.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: [.byteOrder32Little, CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue)],
+            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+        )
+        return image.map { NSImage(cgImage: $0, size: .zero) }
+    }
+
     /// The current picture as 0xAARRGGBB pixels. Nil until there is one.
     func pixels() -> Data? {
         guard let buffer = output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) else { return nil }

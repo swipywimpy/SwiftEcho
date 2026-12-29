@@ -3,13 +3,14 @@ import SwiftUI
 /// What the full player is painted on, in the style chosen in Settings. A video stands in for the cover.
 struct PlayerBackdrop: View {
     @Environment(PlayerModel.self) private var player
-    @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.blur
+    @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.standard
 
     private var colors: CoverColors { player.videoColors ?? player.coverColors ?? player.plainColors }
 
     var body: some View {
         ZStack {
             switch style {
+            case .swirl: swirl
             case .blur: blur
             case .colorful: colors.background
             case .surface: Self.surface
@@ -27,6 +28,17 @@ struct PlayerBackdrop: View {
     }
 
     static let surface = Color(white: 0.12)
+
+    private var swirl: some View {
+        Self.surface
+            .overlay {
+                if let video = player.video {
+                    VideoSwirlBackground(video: video)
+                } else if let artwork = player.artwork {
+                    SwirlBackground(picture: artwork)
+                }
+            }
+    }
 
     private var blur: some View {
         Self.surface
@@ -55,7 +67,7 @@ private struct VideoColorsID: Equatable {
 /// One small player for each style, in the app's orange.
 struct PlayerStylePicker: View {
     @Environment(PlayerModel.self) private var player
-    @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.blur
+    @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.standard
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -91,10 +103,19 @@ struct PlayerStylePicker: View {
         .padding(.vertical, 4)
     }
 
+    private static let sampleCover = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { bounds in
+        NSGradient(colors: [.systemOrange, NSColor(red: 0.35, green: 0.12, blue: 0.02, alpha: 1)])?.draw(in: bounds, angle: -50)
+        NSColor(red: 1, green: 0.75, blue: 0.35, alpha: 1).setFill()
+        NSBezierPath(ovalIn: NSRect(x: 34, y: 6, width: 26, height: 26)).fill()
+        return true
+    }
+
     private func preview(_ option: PlayerStyle) -> some View {
         let colors = player.plainColors
         return ZStack {
             switch option {
+            case .swirl:
+                SwirlBackground(picture: Self.sampleCover, isMoving: false)
             case .blur:
                 // Stands in for a blurred cover.
                 LinearGradient(colors: [.orange, Color(red: 0.45, green: 0.2, blue: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)

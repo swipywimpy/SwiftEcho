@@ -12,7 +12,7 @@ SwiftEcho is not an official Echo app. Please report its problems [here](https:/
 - Plays music from Echo's extensions, from folders, and from local files
 - Home, Search and Library, with album, artist and playlist pages
 - Word by word lyrics (if extension offers them), and a queue you can rearrange
-- A full-window player in four styles
+- A full-window player in five styles
 
 ## Install
 
