@@ -74,7 +74,13 @@ private struct SourcePicker: View {
     }
 }
 
-private enum AppBuild {
+enum AppBuild {
+    /// The bundle's own version number is that of the Echo release it is based on.
+    static var version: String {
+        let echo = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        return [commit, "based on Echo \(echo)"].compactMap(\.self).joined(separator: " ")
+    }
+
     /// Written by build-framework.sh. Ends in "+" when the build has changes that aren't committed.
     static let commit: String? = Bundle.main.url(forResource: "commit", withExtension: "txt")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }

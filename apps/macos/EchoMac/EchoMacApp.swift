@@ -95,6 +95,13 @@ struct PlayerCommands: Commands {
     let navigation: NavigationModel
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About SwiftEcho") {
+                // The empty build number keeps "(1)" from following the version.
+                NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: AppBuild.version, .version: ""])
+                NSApp.activate()
+            }
+        }
         CommandGroup(replacing: .newItem) {
             Button("Open Audio…") { player.isChoosingFiles = true }
                 .keyboardShortcut("o")
