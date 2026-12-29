@@ -8,16 +8,24 @@ struct EchoPlayButton: View {
     let isLoading: Bool
     /// From the cover. The accent colour stands in when there is none.
     let colors: CoverColors?
+    /// Lifts the colour off a backdrop made from the same cover.
+    var isBright = false
     let size: Double
     let action: () -> Void
 
-    private var color: Color { (colorScheme == .dark ? colors?.dark : colors?.light) ?? .accentColor }
+    private var shades: ControlColors {
+        let isDark = colorScheme == .dark
+        return (isDark ? colors?.dark : colors?.light)
+            ?? ControlColors(fill: .accentColor, symbol: isDark ? .black.opacity(0.85) : .white)
+    }
 
     var body: some View {
         Button(isPlaying ? "Pause" : "Play", action: action)
-            .buttonStyle(EchoPlayButtonStyle(isPlaying: isPlaying, isLoading: isLoading, size: size))
-            .foregroundStyle(color)
-            .animation(.easeInOut(duration: 0.6), value: color)
+            .buttonStyle(EchoPlayButtonStyle(
+                isPlaying: isPlaying, isLoading: isLoading, symbolColor: shades.symbol, isBright: isBright, size: size
+            ))
+            .foregroundStyle(shades.fill)
+            .animation(.easeInOut(duration: 0.6), value: shades)
             .accessibilityLabel(isPlaying ? "Pause" : "Play")
             .accessibilityValue(isLoading ? "Loading" : "")
     }
@@ -26,10 +34,15 @@ struct EchoPlayButton: View {
 private struct EchoPlayButtonStyle: ButtonStyle {
     let isPlaying: Bool
     let isLoading: Bool
+    let symbolColor: Color
+    let isBright: Bool
     let size: Double
 
     func makeBody(configuration: Configuration) -> some View {
-        EchoPlayMark(isPlaying: isPlaying, isLoading: isLoading, isPressed: configuration.isPressed)
+        EchoPlayMark(
+            isPlaying: isPlaying, isLoading: isLoading, isPressed: configuration.isPressed, symbolColor: symbolColor,
+            isBright: isBright
+        )
             .frame(width: size, height: size)
             .contentShape(.circle)
     }
@@ -40,15 +53,19 @@ private struct EchoPlayMark: View {
     let isPlaying: Bool
     let isLoading: Bool
     let isPressed: Bool
+    let symbolColor: Color
+    let isBright: Bool
 
     @State private var stage: Double
     @State private var ring: Double
     @State private var isHovered = false
 
-    init(isPlaying: Bool, isLoading: Bool, isPressed: Bool) {
+    init(isPlaying: Bool, isLoading: Bool, isPressed: Bool, symbolColor: Color, isBright: Bool) {
         self.isPlaying = isPlaying
         self.isLoading = isLoading
         self.isPressed = isPressed
+        self.symbolColor = symbolColor
+        self.isBright = isBright
         _stage = State(initialValue: isPlaying ? 0 : 2)
         _ring = State(initialValue: isPlaying && !isLoading ? 0 : 1)
     }
@@ -58,6 +75,24 @@ private struct EchoPlayMark: View {
 
     var body: some View {
         ZStack {
+            shape
+            if isBright { shape.foregroundStyle(.white.opacity(0.3)) }
+            ZStack {
+                PlaySymbol().opacity(isPlaying ? 0 : 1)
+                PauseSymbol().opacity(isPlaying ? 1 : 0)
+            }
+            .foregroundStyle(symbolColor)
+            .animation(reducesMotion ? nil : .echoFast, value: isPlaying)
+        }
+        .brightness(isHovered ? 0.07 : 0)
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .onChange(of: targetStage) { _, target in withAnimation(reducesMotion ? nil : .echoFast) { stage = target } }
+        .onChange(of: targetRing) { _, target in withAnimation(reducesMotion ? nil : .echoDefault) { ring = target } }
+    }
+
+    private var shape: some View {
+        ZStack {
             EchoRing(stage: stage, ring: ring).opacity(isLoading ? 0.33 : 1)
             if isLoading {
                 TimelineView(.animation) { context in
@@ -66,22 +101,7 @@ private struct EchoPlayMark: View {
                 }
             }
             EchoFill(stage: stage, ring: ring)
-                .overlay {
-                    ZStack {
-                        PlaySymbol().opacity(isPlaying ? 0 : 1)
-                        PauseSymbol().opacity(isPlaying ? 1 : 0)
-                    }
-                    .animation(reducesMotion ? nil : .echoFast, value: isPlaying)
-                    // Cut out, so whatever is behind the button shows through.
-                    .blendMode(.destinationOut)
-                }
-                .compositingGroup()
         }
-        .brightness(isHovered ? 0.07 : 0)
-        .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.15), value: isHovered)
-        .onChange(of: targetStage) { _, target in withAnimation(reducesMotion ? nil : .echoFast) { stage = target } }
-        .onChange(of: targetRing) { _, target in withAnimation(reducesMotion ? nil : .echoDefault) { ring = target } }
     }
 }
 

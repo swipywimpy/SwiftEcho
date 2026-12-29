@@ -15,8 +15,11 @@ import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
 import platform.posix.memcpy
 
-/** What Echo's player paints its controls with for a cover, as 0xAARRGGBB. */
-data class EchoCoverColors(val dark: Int, val light: Int)
+/** What Echo's player paints its controls with for a cover, for dark and for light surroundings. */
+data class EchoCoverColors(val dark: EchoControlColors, val light: EchoControlColors)
+
+/** As 0xAARRGGBB. */
+data class EchoControlColors(val fill: Int, val symbol: Int)
 
 /** Same steps as the client's PlayerArtworkStore. */
 internal suspend fun coverColors(image: ImageBitmap): EchoCoverColors {
@@ -24,10 +27,10 @@ internal suspend fun coverColors(image: ImageBitmap): EchoCoverColors {
         maximumColorCount(64)
         clearFilters()
     }
-    return EchoCoverColors(
-        dark = palette.artworkColorScheme(dark = true).primary.toArgb(),
-        light = palette.artworkColorScheme(dark = false).primary.toArgb(),
-    )
+    fun colors(dark: Boolean) = palette.artworkColorScheme(dark).let {
+        EchoControlColors(fill = it.primary.toArgb(), symbol = it.onPrimary.toArgb())
+    }
+    return EchoCoverColors(dark = colors(dark = true), light = colors(dark = false))
 }
 
 /**

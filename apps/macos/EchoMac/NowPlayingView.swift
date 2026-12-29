@@ -324,7 +324,7 @@ struct TransportControls: View {
                 .disabled(!player.canGoPrevious)
             EchoPlayButton(
                 isPlaying: player.isPlaying, isLoading: player.isLoading, colors: player.coverColors,
-                size: isCompact ? 38 : 60
+                isBright: !isCompact, size: isCompact ? 38 : 60
             ) {
                 player.togglePlayPause()
             }
