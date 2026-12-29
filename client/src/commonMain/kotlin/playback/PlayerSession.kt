@@ -447,7 +447,7 @@ class PlayerSession(
 
     internal fun isFavouriteMedia(mediaId: String): Boolean = mediaId in favourites
 
-    internal fun setFavouriteLocal(mediaId: String, favourite: Boolean) {
+    fun setFavouriteLocal(mediaId: String, favourite: Boolean) {
         favourites = if (favourite) favourites + mediaId else favourites - mediaId
     }
 

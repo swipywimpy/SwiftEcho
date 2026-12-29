@@ -28,11 +28,13 @@ import dev.brahmkshatriya.echo.offline.offlineBuiltInExtension
 import dev.brahmkshatriya.echo.offline.source.NativeLocalMusicSource
 import dev.brahmkshatriya.echo.models.Capability
 import dev.brahmkshatriya.echo.models.ItemAction
+import dev.brahmkshatriya.echo.runCatchingNonCancellation
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -82,6 +84,38 @@ class EchoMac(resourceRoot: String, dataName: String) {
     private val scope = session.scope
     private val audioReader =
         LocalAudioReader("${NSHomeDirectory()}/Library/Caches/$dataName/local_artwork")
+
+    /** The track whose like was changed by hand, which a slower answer must not undo. */
+    private var toggledLikeId: String? = null
+
+    init {
+        // The engine only asks whether a track is liked once its stream is loaded,
+        // which leaves a paused track from the last session without an answer.
+        scope.launch {
+            snapshotFlow {
+                val media = session.currentMedia
+                Triple(media?.id, media?.isStreamResolved, media?.extensionId?.let { runtime.extensions.get(it)?.handle })
+            }.distinctUntilChanged().collectLatest { loadPausedLike() }
+        }
+    }
+
+    private suspend fun loadPausedLike() {
+        toggledLikeId = null
+        val media = session.currentMedia ?: return
+        if (media.isStreamResolved || session.isPlaying) return
+        val track = media.sourceTrack ?: return
+        val handle = media.extensionId?.let { runtime.extensions.get(it)?.handle } ?: return
+        if (Capability.Like !in handle.capabilities) return
+        val isLiked = runCatchingNonCancellation {
+            withContext(Dispatchers.Default) {
+                // Some extensions keep the answer in the loaded track.
+                handle.isLiked(if (Capability.TrackLoad in handle.capabilities) handle.loadTrack(track) else track)
+            }
+        }.getOrNull() ?: return
+        if (session.currentMedia?.id == media.id && toggledLikeId != media.id) {
+            session.setFavouriteLocal(media.id, isLiked)
+        }
+    }
 
     // region Observation
 
@@ -406,6 +440,7 @@ class EchoMac(resourceRoot: String, dataName: String) {
     /** The extension is told in the background. The like is undone if that fails. */
     fun toggleLike() {
         val entryId = session.currentEntryId
+        toggledLikeId = session.currentMedia?.id
         session.setFavourite(entryId, !session.isFavourite(entryId))
     }
 
