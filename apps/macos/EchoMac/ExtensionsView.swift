@@ -554,18 +554,13 @@ private struct AddLinkSheet: View {
                 }
             } else {
                 Section {
-                    TextField(
-                        kind == .link ? "Link" : "Shortcode", text: $link,
-                        prompt: kind == .link ? Text("https://") : nil
-                    )
-                    .autocorrectionDisabled()
-                    .onSubmit(find)
+                    TextField(kind == .link ? "Link" : "Shortcode", text: $link)
+                        .autocorrectionDisabled()
+                        .onSubmit(find)
                 } header: {
                     Text(kind == .link ? "Add an Extension From a Link" : "Add an Extension From a Shortcode")
                 } footer: {
-                    status(or: kind == .link
-                        ? "A link to an extension file, its GitHub page or an extension store."
-                        : nil)
+                    status()
                 }
             }
         }
@@ -587,7 +582,7 @@ private struct AddLinkSheet: View {
         }
     }
 
-    @ViewBuilder private func status(or hint: String?) -> some View {
+    @ViewBuilder private func status(or hint: String? = nil) -> some View {
         if isWorking {
             ProgressView().controlSize(.small)
         } else if let error {
