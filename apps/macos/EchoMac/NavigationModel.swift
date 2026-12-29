@@ -79,6 +79,13 @@ final class NavigationModel {
     var isDockedPanelOpen = false
     var dockedPanelWidth: Double { isDockedPanelOpen ? DockedPanel.width : 0 }
 
+    /// How much of the page the panel covers right now, while it moves too.
+    var toolbarGap = 0.0 {
+        didSet { if hasToolbarGap != (toolbarGap > 0) { hasToolbarGap.toggle() } }
+    }
+    /// Apart from the gap itself, so that toolbars are not made anew for every step of the movement.
+    private(set) var hasToolbarGap = false
+
     func toggle(_ kind: PanelKind) { panel = panel == kind ? nil : kind }
 
     var canRefresh: Bool { !showsPlayer }

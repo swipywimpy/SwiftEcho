@@ -75,17 +75,18 @@ private struct Backdrop: View {
 
 private struct ListHeader: View {
     @Environment(NavigationModel.self) private var navigation
+    @Environment(\.fullPageWidth) private var fullPageWidth
     let page: MediaPageModel
     let state: EchoMediaState
 
+    /// Goes by where the docked panel will end up, so the artwork changes size along with it instead of partway.
+    private var isWide: Bool { fullPageWidth - navigation.dockedPanelWidth - pageMargin * 2 >= 640 }
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            content(artworkSize: 260).frame(minWidth: 640)
-            content(artworkSize: 180)
-        }
-        .padding(.horizontal, pageMargin)
-        .padding(.top, 12)
-        .padding(.bottom, 24)
+        content(artworkSize: isWide ? 260 : 180)
+            .padding(.horizontal, pageMargin)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
     }
 
     private func content(artworkSize: Double) -> some View {
@@ -107,7 +108,11 @@ private struct ListHeader: View {
                     .font(.callout.weight(.medium))
                     .foregroundStyle(.secondary)
                 if let about = state.about {
-                    Description(title: state.title, text: about).padding(.top, 6)
+                    Description(title: state.title, text: about)
+                        // Its words would slide over each other when the lines break anew. This way only the block moves.
+                        .transaction { $0.animation = nil }
+                        .geometryGroup()
+                        .padding(.top, 6)
                 }
                 PageActions(page: page, state: state).padding(.top, 14)
             }

@@ -12,6 +12,7 @@ enum TrackStyle: Equatable {
 
 struct FeedRowView: View {
     @Environment(NavigationModel.self) private var navigation
+    @Environment(\.fullPageWidth) private var fullPageWidth
     let feed: FeedModel
     let row: EchoFeedRow
     var trackStyle = TrackStyle.artwork
@@ -72,7 +73,7 @@ struct FeedRowView: View {
     ) -> some View {
         if isGrid {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: 20, alignment: .top)],
+                columns: columns(minWidth: minWidth, maxWidth: maxWidth, spacing: 20, margin: pageMargin),
                 alignment: .leading,
                 spacing: 22
             ) {
@@ -85,12 +86,29 @@ struct FeedRowView: View {
         }
     }
 
+    /// As many columns as fit, counted so that they also fit beside the docked panel. The cards then only shrink
+    /// as it opens, where fewer columns would send them jumping between rows.
+    private func columns(minWidth: Double, maxWidth: Double, spacing: Double, margin: Double) -> [GridItem] {
+        guard fullPageWidth > 0 else {
+            return [GridItem(.adaptive(minimum: minWidth, maximum: maxWidth), spacing: spacing, alignment: .top)]
+        }
+        func count(_ width: Double, _ minWidth: Double) -> Int {
+            Int((width - margin * 2 + spacing) / (minWidth + spacing))
+        }
+        let columns = min(count(fullPageWidth, minWidth), count(fullPageWidth - DockedPanel.width, minWidth * 0.78))
+        return Array(
+            repeating: GridItem(.flexible(maximum: maxWidth), spacing: spacing, alignment: .top), count: max(columns, 1)
+        )
+    }
+
     /// Track lists scroll sideways in columns of four, unless the extension asks for a plain list.
     @ViewBuilder private var tracks: some View {
         if isGrid || row.cards.count <= 4 {
             // A page of tracks stays one list. A titled section fills wide windows with columns.
             LazyVGrid(
-                columns: [row.title.isEmpty ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 330), spacing: 12)],
+                columns: row.title.isEmpty
+                    ? [GridItem(.flexible())]
+                    : columns(minWidth: 330, maxWidth: .infinity, spacing: 12, margin: pageMargin - 8),
                 spacing: 0
             ) {
                 ForEach(Array(row.cards.enumerated()), id: \.element.id) { index, card in

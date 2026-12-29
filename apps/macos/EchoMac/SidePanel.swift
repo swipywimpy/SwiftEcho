@@ -71,19 +71,23 @@ struct DockedPanelGap: ToolbarContent {
 
     var body: some ToolbarContent {
         // Under the full player, an empty item still keeps the toolbar's height, and the window's buttons in place.
-        if navigation.showsDockedPanel || navigation.showsPlayer {
+        if navigation.showsDockedPanel || navigation.showsPlayer || navigation.hasToolbarGap {
             if #available(macOS 26, *) {
-                ToolbarItem(placement: .primaryAction) { gap }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .primaryAction) { Gap() }.sharedBackgroundVisibility(.hidden)
             } else {
-                ToolbarItem(placement: .primaryAction) { gap }
+                ToolbarItem(placement: .primaryAction) { Gap() }
             }
         }
     }
 
-    private var gap: some View {
-        Color.clear
-            .frame(width: navigation.showsDockedPanel ? DockedPanel.width + 4 : 1, height: 34)
-            .accessibilityHidden(true)
+    private struct Gap: View {
+        @Environment(NavigationModel.self) private var navigation
+
+        var body: some View {
+            Color.clear
+                .frame(width: navigation.toolbarGap > 0 ? navigation.toolbarGap + 4 : 1, height: 34)
+                .accessibilityHidden(true)
+        }
     }
 }
 

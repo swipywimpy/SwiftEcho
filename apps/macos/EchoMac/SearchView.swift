@@ -5,6 +5,7 @@ import SwiftUI
 struct SearchView: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
+    @Environment(\.fullPageWidth) private var fullPageWidth
     let search: SearchModel
     /// The suggestion picked with the arrow keys.
     @State private var highlighted: Int?
@@ -18,10 +19,7 @@ struct SearchView: View {
     }
 
     /// Past a few extensions the sidebar's menu is the better place to switch.
-    private var showsSources: Bool { (2...4).contains(player.sources.count) && pageFrame.width > 860 }
-    private var fieldWidth: Double {
-        max(200, min(436, pageFrame.width - (showsSources ? 540 : 90)))
-    }
+    private var showsSources: Bool { (2...4).contains(player.sources.count) && fullPageWidth - navigation.dockedPanelWidth > 740 }
 
     var body: some View {
         ScrollView {
@@ -43,7 +41,7 @@ struct SearchView: View {
             if !navigation.showsPlayer {
                 ToolbarItem(placement: .principal) {
                     SearchField(search: search, anchor: fieldAnchor, onSubmit: submit, onMove: moveHighlight)
-                        .frame(width: fieldWidth, height: 34)
+                        .modifier(SearchFieldSize(pageWidth: fullPageWidth, showsSources: showsSources))
                 }
                 if showsSources {
                     ToolbarItem(placement: .primaryAction) { sourcePicker }
@@ -82,7 +80,7 @@ struct SearchView: View {
 
     @ViewBuilder private var suggestionPanel: some View {
         if !suggestions.isEmpty {
-            let field = fieldAnchor.frame ?? CGRect(x: pageFrame.midX - fieldWidth / 2, y: 0, width: fieldWidth, height: 0)
+            let field = fieldAnchor.frame ?? CGRect(x: pageFrame.midX - 100, y: 0, width: 200, height: 0)
             ZStack(alignment: .topLeading) {
                 // A click anywhere else closes the panel.
                 Color.clear.contentShape(.rect).onTapGesture(perform: dismissSuggestions)
@@ -179,6 +177,18 @@ struct SearchView: View {
         } else {
             ProgressView()
         }
+    }
+}
+
+/// Follows the docked panel as it moves, without the whole page having to.
+private struct SearchFieldSize: ViewModifier {
+    @Environment(NavigationModel.self) private var navigation
+    let pageWidth: Double
+    let showsSources: Bool
+
+    func body(content: Content) -> some View {
+        let free = pageWidth - navigation.toolbarGap - (showsSources ? 540 : 90)
+        content.frame(width: max(200, min(436, free)), height: 34)
     }
 }
 

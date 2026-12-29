@@ -10,17 +10,42 @@ extension View {
 private struct PlayerClearance: ViewModifier {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
+    @State private var fullWidth = 0.0
 
     func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
+        content
+            .environment(\.fullPageWidth, fullWidth)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
             if player.hasMedia {
                 Color.clear.frame(height: MiniPlayerView.height + 32).allowsHitTesting(false)
             }
         }
         .padding(.trailing, navigation.dockedPanelWidth)
+        .modifier(ToolbarGap(width: navigation.dockedPanelWidth))
         // Opened pages do not take part in the window's animation.
         .animation(.dockedPanel, value: navigation.isDockedPanelOpen)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { fullWidth = $0 }
     }
+}
+
+/// Passes every step of the panel's movement on to the toolbar, which has no animations of its own to follow it with.
+private struct ToolbarGap: ViewModifier, Animatable {
+    @Environment(NavigationModel.self) private var navigation
+    var width: Double
+
+    var animatableData: Double {
+        get { width }
+        set { width = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: width, initial: true) { navigation.toolbarGap = max(width, 0) }
+    }
+}
+
+extension EnvironmentValues {
+    /// How wide the page is without the docked panel. Zero until it is known.
+    @Entry var fullPageWidth = 0.0
 }
 
 extension Animation {
