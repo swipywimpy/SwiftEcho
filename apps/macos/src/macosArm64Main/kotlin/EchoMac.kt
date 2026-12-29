@@ -14,7 +14,6 @@ import dev.brahmkshatriya.echo.app.playback.playLocalAudioFiles
 import dev.brahmkshatriya.echo.app.playback.resolveAudioQualityInfo
 import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
 import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
-import dev.brahmkshatriya.echo.app.ui.main.BrowseTabMove
 import dev.brahmkshatriya.echo.app.ui.main.HomeViewModel
 import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
 import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
@@ -291,14 +290,9 @@ class EchoMac(resourceRoot: String, dataName: String) {
 
     private val viewModels = ViewModelStore()
 
-    /** What the people you follow post belongs on Home. SoundCloud offers it in Search. */
-    private val browseTabs = BrowseTabMove(homeTitle = "For You") { tab ->
-        listOf(tab.id, tab.title).any { it.equals("feed", ignoreCase = true) }
-    }
-
     /** Created on first use, like the Compose app's tabs, and kept until [shutdown]. */
     val home: EchoFeed by lazy {
-        mainFeed("home", HomeViewModel(runtime.extensions, browseTabs), Capability.HomeFeed, QueueMainTab.Home, browseTabs)
+        mainFeed("home", HomeViewModel(runtime.extensions), Capability.HomeFeed, QueueMainTab.Home)
     }
 
     val library: EchoFeed by lazy {
@@ -307,7 +301,7 @@ class EchoMac(resourceRoot: String, dataName: String) {
 
     /** Created on first use, like [home]. */
     val search: EchoSearch by lazy {
-        val viewModel = SearchViewModel(runtime.extensions, browseTabs)
+        val viewModel = SearchViewModel(runtime.extensions)
         viewModels.put("search", viewModel)
         EchoSearch(runtime, scope, viewModel)
     }
@@ -317,10 +311,9 @@ class EchoMac(resourceRoot: String, dataName: String) {
         viewModel: ExtensionFeedScreenViewModel,
         capability: Capability,
         tab: QueueMainTab,
-        browseTabs: BrowseTabMove? = null,
     ): EchoFeed {
         viewModels.put(key, viewModel)
-        return EchoFeed(runtime, scope, MainFeedModel(runtime.extensions, viewModel, capability, tab, browseTabs))
+        return EchoFeed(runtime, scope, MainFeedModel(runtime.extensions, viewModel, capability, tab))
     }
 
     /** Opens the feed behind a "See All" link or a category. Call [EchoFeed.close] when it leaves the screen. */
