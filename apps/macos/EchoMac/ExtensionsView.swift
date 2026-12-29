@@ -565,7 +565,7 @@ private struct AddLinkSheet: View {
                 } footer: {
                     status(or: kind == .link
                         ? "A link to an extension file, its GitHub page or an extension store."
-                        : "A short code like abc123, or a GitHub project written as owner/repo.")
+                        : nil)
                 }
             }
         }
@@ -587,12 +587,12 @@ private struct AddLinkSheet: View {
         }
     }
 
-    @ViewBuilder private func status(or hint: String) -> some View {
+    @ViewBuilder private func status(or hint: String?) -> some View {
         if isWorking {
             ProgressView().controlSize(.small)
         } else if let error {
             Text(error).foregroundStyle(.red)
-        } else {
+        } else if let hint {
             Text(hint).foregroundStyle(.secondary)
         }
     }
