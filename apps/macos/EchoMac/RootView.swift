@@ -114,6 +114,7 @@ struct RootView: View {
             }
         }
         .showsExtensionMessages(at: .top)
+        .showsExtensionLookup(inSettings: false)
         .alert(
             player.error?.header ?? "",
             isPresented: Binding(

@@ -76,15 +76,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 /// A view, because only views can open Settings.
-private struct AddLinkButton: View {
+private struct LookupButton: View {
     @Environment(\.openSettings) private var openSettings
     let player: PlayerModel
     let navigation: NavigationModel
+    let title: LocalizedStringKey
+    let kind: ExtensionsModel.Lookup.Kind
 
     var body: some View {
-        Button("Add Extension From Link…") {
+        Button(title) {
             navigation.settingsTab = .extensions
-            player.extensions.isAddingLink = true
+            player.extensions.lookup = .init(kind: kind, isInSettings: true)
             openSettings()
         }
     }
@@ -107,7 +109,8 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut("o")
             Button("Add Music Folder…") { player.isChoosingFolder = true }
             Button("Add Extension…") { player.isChoosingExtension = true }
-            AddLinkButton(player: player, navigation: navigation)
+            LookupButton(player: player, navigation: navigation, title: "Add Extension From Link…", kind: .link)
+            LookupButton(player: player, navigation: navigation, title: "Add Extension From Shortcode…", kind: .shortcode)
         }
         CommandGroup(after: .textEditing) {
             Button("Search") { navigation.startSearch() }.keyboardShortcut("f")

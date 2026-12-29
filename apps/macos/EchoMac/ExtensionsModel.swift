@@ -16,7 +16,16 @@ final class ExtensionsModel {
     /// What is being changed right now.
     private(set) var busy: Set<String> = []
     var error: String?
-    var isAddingLink = false
+    /// The sheet for adding an extension without its file, if it is open.
+    var lookup: Lookup?
+
+    struct Lookup: Identifiable, Equatable {
+        enum Kind { case link, shortcode }
+        let kind: Kind
+        /// The window that shows it. Otherwise both the main window and Settings would.
+        let isInSettings: Bool
+        var id: Kind { kind }
+    }
     /// A login chosen in a menu, for the Extensions page to start.
     var requestedLogin: RequestedLogin?
 

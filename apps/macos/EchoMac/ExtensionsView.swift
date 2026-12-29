@@ -30,9 +30,9 @@ struct ExtensionsView: View {
         ) { result in
             if case .success(let urls) = result { urls.forEach(player.addExtension) }
         }
-        .sheet(isPresented: $model.isAddingLink) { AddLinkSheet() }
+        .showsExtensionLookup(inSettings: true)
         .alert("Extension Error", isPresented: Binding(
-            get: { model.error != nil && !model.isAddingLink }, set: { if !$0 { model.error = nil } }
+            get: { model.error != nil && model.lookup == nil }, set: { if !$0 { model.error = nil } }
         )) {
             Button("OK") {}
         } message: {
@@ -87,8 +87,7 @@ struct ExtensionsView: View {
     private var footer: some View {
         HStack {
             Menu("Add Extension", systemImage: "plus") {
-                Button("From a File…") { isChoosingFile = true }
-                Button("From a Link…") { model.isAddingLink = true }
+                AddExtensionButtons(isInSettings: true) { isChoosingFile = true }
                 if !model.stores.isEmpty {
                     Divider()
                     Menu("Remove Store") {
@@ -488,9 +487,43 @@ private struct SettingField<Label: View>: View {
 }
 
 /// Finds what is behind a link, then installs what is picked.
+/// The ways to add an extension, for the menus in the sidebar and in Settings.
+struct AddExtensionButtons: View {
+    @Environment(PlayerModel.self) private var player
+    let isInSettings: Bool
+    let chooseFile: () -> Void
+
+    var body: some View {
+        Button("From a File…", systemImage: "doc", action: chooseFile)
+        Button("From a Link…", systemImage: "link") {
+            player.extensions.lookup = .init(kind: .link, isInSettings: isInSettings)
+        }
+        Button("From a Shortcode…", systemImage: "number") {
+            player.extensions.lookup = .init(kind: .shortcode, isInSettings: isInSettings)
+        }
+    }
+}
+
+extension View {
+    func showsExtensionLookup(inSettings: Bool) -> some View { modifier(ExtensionLookup(isInSettings: inSettings)) }
+}
+
+private struct ExtensionLookup: ViewModifier {
+    @Environment(PlayerModel.self) private var player
+    let isInSettings: Bool
+
+    func body(content: Content) -> some View {
+        content.sheet(item: Binding(
+            get: { player.extensions.lookup.flatMap { $0.isInSettings == isInSettings ? $0 : nil } },
+            set: { player.extensions.lookup = $0 }
+        )) { AddLinkSheet(kind: $0.kind) }
+    }
+}
+
 private struct AddLinkSheet: View {
     @Environment(PlayerModel.self) private var player
     @Environment(\.dismiss) private var dismiss
+    let kind: ExtensionsModel.Lookup.Kind
     @State private var link = ""
     @State private var found: EchoFoundExtensions?
     @State private var picked: Set<Int32> = []
@@ -515,17 +548,24 @@ private struct AddLinkSheet: View {
                     }
                     if found.storeName != nil { Toggle("Keep this store to see its other extensions", isOn: $savesStore) }
                 } header: {
-                    Text(found.storeName ?? "Found at This Link")
+                    Text(found.storeName ?? (kind == .link ? "Found at This Link" : "Found With This Shortcode"))
                 } footer: {
                     status(or: "Only add extensions from people you trust.")
                 }
             } else {
                 Section {
-                    TextField("Link", text: $link, prompt: Text("https://")).onSubmit(find)
+                    TextField(
+                        kind == .link ? "Link" : "Shortcode", text: $link,
+                        prompt: Text(kind == .link ? "https://" : "abc123")
+                    )
+                    .autocorrectionDisabled()
+                    .onSubmit(find)
                 } header: {
-                    Text("Add an Extension From a Link")
+                    Text(kind == .link ? "Add an Extension From a Link" : "Add an Extension From a Shortcode")
                 } footer: {
-                    status(or: "A link to an extension file, its GitHub page or an extension store.")
+                    status(or: kind == .link
+                        ? "A link to an extension file, its GitHub page or an extension store."
+                        : "A short code like abc123, or a GitHub project written as owner/repo.")
                 }
             }
         }
@@ -538,7 +578,7 @@ private struct AddLinkSheet: View {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isWorking && found != nil) }
             ToolbarItem(placement: .confirmationAction) {
                 if let found {
-                    Button(picked.isEmpty ? "Save Store" : "Install") { install(found) }
+                    Button(picked.isEmpty && found.storeName != nil ? "Save Store" : "Install") { install(found) }
                         .disabled(isWorking || (picked.isEmpty && (found.storeName == nil || !savesStore)))
                 } else {
                     Button("Continue", action: find).disabled(isWorking || trimmedLink.isEmpty)
@@ -565,7 +605,9 @@ private struct AddLinkSheet: View {
         error = nil
         player.extensions.engine.find(link: trimmedLink) { result, message in
             isWorking = false
-            error = message
+            // What the shortener answers for codes it does not know.
+            let isUnknownCode = kind == .shortcode && message?.hasSuffix("(HTTP 404)") == true
+            error = isUnknownCode ? "Nothing was found with this shortcode. Check it for typos." : message
             found = result
             guard let items = result?.items else { return }
             // A long store starts with only the updates picked.

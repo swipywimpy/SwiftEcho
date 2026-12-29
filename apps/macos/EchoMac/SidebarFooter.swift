@@ -38,7 +38,9 @@ private struct SourcePicker: View {
             }
             .pickerStyle(.inline)
             Divider()
-            Button("Add Extension…", systemImage: "plus") { player.isChoosingExtension = true }
+            Menu("Add Extension", systemImage: "plus") {
+                AddExtensionButtons(isInSettings: false) { player.isChoosingExtension = true }
+            }
             Button("Manage Extensions…", systemImage: "gearshape") {
                 player.extensions.selection = player.selectedSource
                 navigation.settingsTab = .extensions
