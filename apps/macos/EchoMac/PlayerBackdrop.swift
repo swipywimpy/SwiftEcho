@@ -40,7 +40,7 @@ struct PlayerBackdrop: View {
     }
 }
 
-/// One small player for each style, in the colours of the current song.
+/// One small player for each style, in the app's orange.
 struct PlayerStylePicker: View {
     @Environment(PlayerModel.self) private var player
     @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.blur
@@ -80,16 +80,15 @@ struct PlayerStylePicker: View {
     }
 
     private func preview(_ option: PlayerStyle) -> some View {
-        let colors = player.coverColors ?? player.plainColors
+        let colors = player.plainColors
         return ZStack {
             switch option {
             case .blur:
-                PlayerBackdrop.surface
-                if let artwork = player.artwork {
-                    Color.clear.overlay {
-                        Image(nsImage: artwork).resizable().scaledToFill().blur(radius: 14, opaque: true).saturation(1.3)
+                // Stands in for a blurred cover.
+                LinearGradient(colors: [.orange, Color(red: 0.45, green: 0.2, blue: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .overlay {
+                        Circle().fill(.orange).frame(width: 60).offset(x: -35, y: -20).blur(radius: 22)
                     }
-                }
                 Color.black.opacity(0.45)
             case .colorful: colors.background
             case .surface: PlayerBackdrop.surface
