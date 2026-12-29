@@ -1,5 +1,6 @@
 #!/bin/sh
-# Makes build/release/SwiftEcho-<version>.dmg, ready to attach to a GitHub release.
+# Makes build/release/SwiftEcho-<commit>.dmg, ready to attach to a GitHub release. Its tag has to be
+# swiftecho-<commit>, which is what the app's update check goes by.
 #
 # The app gets a signature without a name. An Apple Development certificate would put its owner's email address in
 # every copy, and other Macs do not trust it anyway.
@@ -38,7 +39,7 @@ if codesign -dvv "$app" 2>&1 | grep '^Authority='; then
     exit 1
 fi
 
-version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+version="$(head -1 "$app/Contents/Resources/commit.txt")"
 image="$release/SwiftEcho-$version.dmg"
 ln -s /Applications "$contents/Applications"
 rm -f "$image"

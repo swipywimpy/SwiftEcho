@@ -1,58 +1,72 @@
 import AppKit
 
-/// Tells people when GitHub has a newer release. They download it themselves.
+/// Tells people when GitHub has a newer release. They download it themselves. Releases go by the commit they were made
+/// from, as in "swiftecho-4c95512b".
 @MainActor
 final class UpdateChecker {
+    private static let api = "https://api.github.com/repos/\(repository)"
     private static let repository = "swipywimpy/SwiftEcho"
+    private static let tagPrefix = "swiftecho-"
     private static let lastCheck = "lastUpdateCheck"
     private static let announced = "announcedVersion"
 
+    /// Without the "+" of a build with changes of its own.
+    private let current = AppBuild.commit?.prefix { $0 != "+" }.description ?? ""
+
     private struct Release: Decodable { let tag_name: String }
+    private struct Comparison: Decodable { let status: String }
 
     /// Stays quiet unless there is a version it has not mentioned before.
     func checkDaily() async {
         let defaults = UserDefaults.standard
         guard defaults.bool(forKey: AppPreference.checksForUpdates),
-              Date.now.timeIntervalSince1970 - defaults.double(forKey: Self.lastCheck) > 86_400,
-              let latest = try? await latestVersion() else { return }
+              Date.now.timeIntervalSince1970 - defaults.double(forKey: Self.lastCheck) > 86_400 else { return }
+        let newer: String?
+        do { newer = try await newerVersion() } catch { return }
         defaults.set(Date.now.timeIntervalSince1970, forKey: Self.lastCheck)
-        guard isNewer(latest), defaults.string(forKey: Self.announced) != latest else { return }
-        defaults.set(latest, forKey: Self.announced)
-        announce(latest)
+        guard let newer, defaults.string(forKey: Self.announced) != newer else { return }
+        defaults.set(newer, forKey: Self.announced)
+        announce(newer)
     }
 
     /// Always answers.
     func check() async {
         do {
-            let latest = try await latestVersion()
-            if isNewer(latest) {
-                announce(latest)
+            if let newer = try await newerVersion() {
+                announce(newer)
             } else {
-                show("SwiftEcho is up to date.", "Version \(AppBuild.number) is the newest one.")
+                show("SwiftEcho is up to date.", "You have version \(current).")
             }
         } catch {
             show("SwiftEcho could not check for updates.", error.localizedDescription)
         }
     }
 
-    /// Tags may put words before the number, as in "swiftecho-0.2.0".
-    private func latestVersion() async throws -> String {
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest")!)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+    /// Nil when this is the newest version, or when nothing has been released.
+    private func newerVersion() async throws -> String? {
+        guard let release: Release = try await get("releases/latest") else { return nil }
+        let latest = release.tag_name.replacing(Self.tagPrefix, with: "", maxReplacements: 1)
+        if latest == current { return nil }
+        // Commits have no order of their own, so GitHub has to say which came first. It does not know the commits of
+        // someone who builds SwiftEcho from changes of their own.
+        let comparison: Comparison? = try await get("compare/\(current)...\(release.tag_name)")
+        return comparison?.status == "ahead" || comparison?.status == "diverged" ? latest : nil
+    }
+
+    /// Nil when GitHub has no such thing.
+    private func get<Answer: Decodable>(_ path: String) async throws -> Answer? {
+        guard let url = URL(string: "\(Self.api)/\(path)") else { return nil }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         let (data, response) = try await URLSession.shared.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
-        case 200: return String(try JSONDecoder().decode(Release.self, from: data).tag_name.drop { !$0.isNumber })
-        case 404: return AppBuild.number // Nothing has been released yet.
+        case 200: return try JSONDecoder().decode(Answer.self, from: data)
+        case 404: return nil
         default: throw URLError(.badServerResponse)
         }
     }
 
-    private func isNewer(_ version: String) -> Bool {
-        version.compare(AppBuild.number, options: .numeric) == .orderedDescending
-    }
-
     private func announce(_ version: String) {
-        show("SwiftEcho \(version) is available.", "You have version \(AppBuild.number).", offersDownload: true)
+        show("SwiftEcho \(version) is available.", "You have version \(current).", offersDownload: true)
     }
 
     private func show(_ title: String, _ text: String, offersDownload: Bool = false) {

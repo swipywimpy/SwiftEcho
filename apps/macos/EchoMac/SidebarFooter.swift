@@ -82,9 +82,7 @@ enum AppBuild {
         return [commit, echo].compactMap(\.self).joined(separator: "\n")
     }
 
-    /// The number releases go by.
-    static let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-    /// Ends in "+" when the build has changes that aren't committed.
+    /// What releases go by. Ends in "+" when the build has changes that aren't committed.
     static let commit = line(0)
     /// The original Echo's newest commit that this app contains.
     private static let echoCommit = line(1)
