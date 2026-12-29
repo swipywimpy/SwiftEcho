@@ -111,7 +111,9 @@ struct PlayerVolume: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            LineSlider(value: player.volume, label: "Volume", height: 5, hitHeight: 34, fill: .white) { volume, _ in
+            LineSlider(
+                value: player.volume, label: "Volume", height: 5, hitHeight: 34, fill: .white, hasThumb: true
+            ) { volume, _ in
                 player.setVolume(volume)
             }
             .frame(width: 116)
@@ -348,7 +350,7 @@ struct VolumeSlider: View {
     }
 }
 
-/// A thin bar without a thumb that thickens under the pointer. Takes and reports fractions from 0 to 1.
+/// A thin bar that thickens under the pointer, or has a thumb. Takes and reports fractions from 0 to 1.
 private struct LineSlider: View {
     let value: Double
     let label: LocalizedStringKey
@@ -356,36 +358,54 @@ private struct LineSlider: View {
     var hitHeight: Double?
     /// For bars on glass, which dims the system's own colours.
     var fill: Color?
+    var hasThumb = false
     let onChange: (_ value: Double, _ isFinal: Bool) -> Void
 
     @State private var isHovered = false
     @State private var isDragging = false
 
+    private static let thumb = CGSize(width: 20, height: 12)
+
     var body: some View {
         let isActive = isHovered || isDragging
+        let thumbWidth = hasThumb ? Self.thumb.width : 0
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
+            // The thumb stays within the bar, so its middle travels a little less than the bar's length.
+            let travel = max(width - thumbWidth, 1)
+            let filled = travel * min(max(value, 0), 1)
+            let fraction = { (x: Double) in min(max((x - thumbWidth / 2) / travel, 0), 1) }
             ZStack(alignment: .leading) {
                 Capsule().fill(fill.map { AnyShapeStyle($0.opacity(0.3)) } ?? AnyShapeStyle(.primary.opacity(0.18)))
                 UnevenRoundedRectangle(
                     bottomTrailingRadius: fill == nil ? 100 : 0, topTrailingRadius: fill == nil ? 100 : 0
                 )
                 .fill(fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary.opacity(isActive ? 0.9 : 0.6)))
-                .frame(width: width * min(max(value, 0), 1))
+                .frame(width: filled + thumbWidth / 2)
             }
             .clipShape(.capsule)
-            .frame(height: isActive ? height + 3 : height)
+            .frame(height: isActive && !hasThumb ? height + 3 : height)
+            .overlay(alignment: .leading) {
+                if hasThumb {
+                    Capsule()
+                        .fill(.white)
+                        .frame(width: Self.thumb.width, height: Self.thumb.height)
+                        .shadow(color: .black.opacity(0.25), radius: 2, y: 0.5)
+                        .scaleEffect(isDragging ? 1.15 : 1)
+                        .offset(x: filled)
+                }
+            }
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
                         isDragging = true
-                        onChange(min(max(drag.location.x / width, 0), 1), false)
+                        onChange(fraction(drag.location.x), false)
                     }
                     .onEnded { drag in
                         isDragging = false
-                        onChange(min(max(drag.location.x / width, 0), 1), true)
+                        onChange(fraction(drag.location.x), true)
                     }
             )
         }
