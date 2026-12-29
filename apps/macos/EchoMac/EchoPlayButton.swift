@@ -60,14 +60,18 @@ private struct EchoPlayMark: View {
 
     var body: some View {
         ZStack {
-            GlassLook(shape: EchoRing(stage: stage, ring: ring), isThin: true).opacity(isLoading ? 0.33 : 1)
+            GlassLook(shape: EchoRing(stage: stage, ring: ring)).opacity(isLoading ? 0.33 : 1)
             if isLoading {
                 TimelineView(.animation) { context in
                     let arc = LoadingArc(at: context.date)
                     EchoRing(stage: stage, ring: ring, start: arc.start, sweep: arc.sweep)
                 }
             }
-            GlassLook(shape: EchoFill(stage: stage, ring: ring))
+            GlassLook(
+                shape: EchoFill(stage: stage, ring: ring),
+                // Has no notches, whose light would run inwards and cut the flower into petals.
+                core: EchoFill(stage: min(stage, 1), ring: ring)
+            )
                 .overlay {
                     ZStack {
                         PlaySymbol().opacity(isPlaying ? 0 : 1)
@@ -89,8 +93,8 @@ private struct EchoPlayMark: View {
 /// Coloured glass, drawn by hand: the button sits on real glass, which does not stack, and changes its shape.
 private struct GlassLook<S: Shape>: View {
     let shape: S
-    /// For the ring, which only has room for the light on its edge.
-    var isThin = false
+    /// What the light at the edge leaves clear. Nil for the ring, which is too thin for more than a rim.
+    var core: S?
 
     var body: some View {
         GeometryReader { proxy in
@@ -98,7 +102,7 @@ private struct GlassLook<S: Shape>: View {
             shape
                 .fill(.foreground.opacity(0.92))
                 .overlay {
-                    if !isThin {
+                    if let core {
                         // The sheen on top, and the light that gathers at the foot.
                         shape.fill(LinearGradient(
                             stops: [
@@ -110,7 +114,9 @@ private struct GlassLook<S: Shape>: View {
                             startPoint: .top, endPoint: .bottom
                         ))
                         // Thicker towards the edge, where glass bends the light.
-                        shape.stroke(.white.opacity(0.38), lineWidth: 3 * unit).blur(radius: 1.6 * unit)
+                        shape.fill(.white.opacity(0.3))
+                            .overlay { core.fill(.black).scaleEffect(0.86).blur(radius: 2 * unit).blendMode(.destinationOut) }
+                            .compositingGroup()
                     }
                     shape.stroke(
                         LinearGradient(
@@ -122,7 +128,7 @@ private struct GlassLook<S: Shape>: View {
                             ],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         ),
-                        lineWidth: (isThin ? 0.9 : 1.5) * unit
+                        style: StrokeStyle(lineWidth: (core == nil ? 0.9 : 1.3) * unit, lineJoin: .round)
                     )
                 }
                 // Everything stays inside the shape.
@@ -231,7 +237,8 @@ private struct EchoRing: Shape {
             drawn = whole.trimmedPath(from: start, to: min(start + sweep, 1))
             if start + sweep > 1 { drawn.addPath(whole.trimmedPath(from: 0, to: start + sweep - 1)) }
         }
-        return drawn.strokedPath(StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        // The line overlaps itself at the notches. As one outline, no edge runs across the ring there.
+        return drawn.strokedPath(StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)).normalized(eoFill: false)
     }
 }
 
