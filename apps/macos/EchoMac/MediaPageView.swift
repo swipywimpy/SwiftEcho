@@ -27,7 +27,7 @@ struct MediaPageView: View {
         }
         .navigationTitle(page.state?.title ?? title)
         .hidesToolbarTitle()
-        .toolbar { FilterField(feed: page.tracks) }
+        .toolbar { FilterField(feed: page.tracks, title: page.state?.title ?? title) }
     }
 
     @ViewBuilder private func sections(_ state: EchoMediaState) -> some View {

@@ -34,7 +34,7 @@ struct FeedView: View {
         .navigationTitle(title)
         .hidesToolbarTitle()
         .softTopEdge()
-        .toolbar { FilterField(feed: feed) }
+        .toolbar { FilterField(feed: feed, title: title) }
     }
 
     private var header: some View {
@@ -92,21 +92,27 @@ struct FeedView: View {
 
 struct FilterField: ToolbarContent {
     let feed: FeedModel
+    /// The page it searches.
+    let title: String
 
     var body: some ToolbarContent {
         // Without a title, nothing else pushes the filter to the trailing edge.
         if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
         ToolbarItem(placement: .primaryAction) {
             if let state = feed.state, state.canFilter {
-                TextField(
-                    "Filter",
-                    text: Binding(get: { state.filterText }, set: { feed.setFilterText($0) }),
-                    prompt: Text("Filter")
-                )
-                .onSubmit { feed.submitFilter() }
-                .textFieldStyle(.plain)
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField(
+                        "Find in \(title)",
+                        text: Binding(get: { state.filterText }, set: { feed.setFilterText($0) }),
+                        prompt: Text("Find in \(title)")
+                    )
+                    .onSubmit { feed.submitFilter() }
+                    .textFieldStyle(.plain)
+                }
                 .padding(.horizontal, 10)
-                .frame(width: 180)
+                .frame(width: 220)
+                .help("Find in \(title)")
             }
         }
         DockedPanelGap()
