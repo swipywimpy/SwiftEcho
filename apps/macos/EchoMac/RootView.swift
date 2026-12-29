@@ -66,6 +66,8 @@ struct RootView: View {
                             .background { ClickShield() }
                             .background { PlayerBackdrop() }
                             .overlay(alignment: .topLeading) { HidePlayerButton() }
+                            .overlay(alignment: .topTrailing) { PlayerVolume() }
+                            .overlay(alignment: .bottomTrailing) { PlayerPanelButtons() }
                             .accessibilityAddTraits(.isModal)
                             // Everything in it moves as one.
                             .geometryGroup()

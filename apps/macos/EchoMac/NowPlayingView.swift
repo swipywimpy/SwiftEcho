@@ -13,6 +13,8 @@ struct NowPlayingView: View {
                 SidePanel(kind: panel)
                     // The accent colour can vanish against the artwork.
                     .tint(.white)
+                    // Ends above the buttons in the corner.
+                    .padding(.bottom, 24)
                     .frame(maxWidth: 640, maxHeight: .infinity)
                     // Starts at the middle of the window, like Music.
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,12 +66,6 @@ struct NowPlayingView: View {
                 .clearGlass(in: .capsule)
                 if let quality = player.audioQuality { AudioQualityMenu(quality: quality) }
             }
-            HStack(spacing: 16) {
-                PanelButton(kind: .lyrics)
-                VolumeSlider()
-                PanelButton(kind: .queue)
-            }
-            .frame(maxWidth: 340)
         }
     }
 
@@ -106,6 +102,46 @@ struct HidePlayerButton: View {
                 .clearGlass(in: .circle)
                 .contentShape(.circle)
         }
+    }
+}
+
+/// Sits in the top corner, across from `HidePlayerButton`.
+struct PlayerVolume: View {
+    @Environment(PlayerModel.self) private var player
+
+    var body: some View {
+        HStack(spacing: 10) {
+            LineSlider(value: player.volume, label: "Volume", height: 5, hitHeight: 34, fill: .white) { volume, _ in
+                player.setVolume(volume)
+            }
+            .frame(width: 116)
+            Image(systemName: player.volume == 0 ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: player.volume)
+                .font(.system(size: 13))
+                .frame(width: 22)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 34)
+        .clearGlass(in: .capsule)
+        .help("Volume")
+        .padding(.trailing, 10)
+        .padding(.top, 9)
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Sits in the bottom corner.
+struct PlayerPanelButtons: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            PanelButton(kind: .lyrics)
+            PanelButton(kind: .queue)
+        }
+        .padding(.horizontal, 5)
+        .frame(height: 38)
+        .clearGlass(in: .capsule)
+        .padding(10)
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -318,7 +354,7 @@ private struct LineSlider: View {
     let label: LocalizedStringKey
     let height: Double
     var hitHeight: Double?
-    /// For the mini player, whose glass dims the system's own colours.
+    /// For bars on glass, which dims the system's own colours.
     var fill: Color?
     let onChange: (_ value: Double, _ isFinal: Bool) -> Void
 
