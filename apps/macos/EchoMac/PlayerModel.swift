@@ -226,7 +226,7 @@ final class PlayerModel {
             ) { [weak self] colors in
                 MainActor.assumeIsolated {
                     guard let self, self.artworkUri == uri else { return }
-                    self.coverColors = colors.map { CoverColors(dark: .init($0.dark), light: .init($0.light)) }
+                    self.coverColors = colors.map { CoverColors(dark: Color(argb: $0.dark), light: Color(argb: $0.light)) }
                 }
             }
         }
@@ -235,20 +235,8 @@ final class PlayerModel {
 
 struct CoverColors: Equatable {
     /// For dark and for light surroundings.
-    let dark: ControlColors
-    let light: ControlColors
-}
-
-struct ControlColors: Equatable {
-    var fill: Color
-    /// Stands out against the fill, whatever is behind the control.
-    var symbol: Color
-}
-
-private extension ControlColors {
-    init(_ colors: EchoControlColors) {
-        self.init(fill: Color(argb: colors.fill), symbol: Color(argb: colors.symbol))
-    }
+    let dark: Color
+    let light: Color
 }
 
 private extension Color {

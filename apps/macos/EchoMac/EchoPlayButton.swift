@@ -3,29 +3,26 @@ import SwiftUI
 /// Echo's own play button: its flower logo while paused, which twists into a rounded square to play.
 /// The shapes, sizes and springs match MorphingProgressIconButton in the Compose app, but for a smaller square.
 struct EchoPlayButton: View {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.self) private var environment
     let isPlaying: Bool
     let isLoading: Bool
     /// From the cover. The accent colour stands in when there is none.
     let colors: CoverColors?
-    /// Lifts the colour off a backdrop made from the same cover.
-    var isBright = false
     let size: Double
     let action: () -> Void
 
-    private var shades: ControlColors {
-        let isDark = colorScheme == .dark
-        return (isDark ? colors?.dark : colors?.light)
-            ?? ControlColors(fill: .accentColor, symbol: isDark ? .black.opacity(0.85) : .white)
+    /// Echo's own colours are pastels in the dark, which white symbols would get lost on.
+    private var color: Color {
+        let isDark = environment.colorScheme == .dark
+        let color = (isDark ? colors?.dark : colors?.light) ?? .accentColor
+        return color.darkened(by: isDark ? 0.2 : 0, forWhiteIn: environment)
     }
 
     var body: some View {
         Button(isPlaying ? "Pause" : "Play", action: action)
-            .buttonStyle(EchoPlayButtonStyle(
-                isPlaying: isPlaying, isLoading: isLoading, symbolColor: shades.symbol, isBright: isBright, size: size
-            ))
-            .foregroundStyle(shades.fill)
-            .animation(.easeInOut(duration: 0.6), value: shades)
+            .buttonStyle(EchoPlayButtonStyle(isPlaying: isPlaying, isLoading: isLoading, size: size))
+            .foregroundStyle(color)
+            .animation(.easeInOut(duration: 0.6), value: color)
             .accessibilityLabel(isPlaying ? "Pause" : "Play")
             .accessibilityValue(isLoading ? "Loading" : "")
     }
@@ -34,15 +31,10 @@ struct EchoPlayButton: View {
 private struct EchoPlayButtonStyle: ButtonStyle {
     let isPlaying: Bool
     let isLoading: Bool
-    let symbolColor: Color
-    let isBright: Bool
     let size: Double
 
     func makeBody(configuration: Configuration) -> some View {
-        EchoPlayMark(
-            isPlaying: isPlaying, isLoading: isLoading, isPressed: configuration.isPressed, symbolColor: symbolColor,
-            isBright: isBright
-        )
+        EchoPlayMark(isPlaying: isPlaying, isLoading: isLoading, isPressed: configuration.isPressed)
             .frame(width: size, height: size)
             .contentShape(.circle)
     }
@@ -53,19 +45,15 @@ private struct EchoPlayMark: View {
     let isPlaying: Bool
     let isLoading: Bool
     let isPressed: Bool
-    let symbolColor: Color
-    let isBright: Bool
 
     @State private var stage: Double
     @State private var ring: Double
     @State private var isHovered = false
 
-    init(isPlaying: Bool, isLoading: Bool, isPressed: Bool, symbolColor: Color, isBright: Bool) {
+    init(isPlaying: Bool, isLoading: Bool, isPressed: Bool) {
         self.isPlaying = isPlaying
         self.isLoading = isLoading
         self.isPressed = isPressed
-        self.symbolColor = symbolColor
-        self.isBright = isBright
         _stage = State(initialValue: isPlaying ? 0 : 2)
         _ring = State(initialValue: isPlaying && !isLoading ? 0 : 1)
     }
@@ -75,24 +63,6 @@ private struct EchoPlayMark: View {
 
     var body: some View {
         ZStack {
-            shape
-            if isBright { shape.foregroundStyle(.white.opacity(0.3)) }
-            ZStack {
-                PlaySymbol().opacity(isPlaying ? 0 : 1)
-                PauseSymbol().opacity(isPlaying ? 1 : 0)
-            }
-            .foregroundStyle(symbolColor)
-            .animation(reducesMotion ? nil : .echoFast, value: isPlaying)
-        }
-        .brightness(isHovered ? 0.07 : 0)
-        .onHover { isHovered = $0 }
-        .animation(.easeOut(duration: 0.15), value: isHovered)
-        .onChange(of: targetStage) { _, target in withAnimation(reducesMotion ? nil : .echoFast) { stage = target } }
-        .onChange(of: targetRing) { _, target in withAnimation(reducesMotion ? nil : .echoDefault) { ring = target } }
-    }
-
-    private var shape: some View {
-        ZStack {
             EchoRing(stage: stage, ring: ring).opacity(isLoading ? 0.33 : 1)
             if isLoading {
                 TimelineView(.animation) { context in
@@ -101,7 +71,35 @@ private struct EchoPlayMark: View {
                 }
             }
             EchoFill(stage: stage, ring: ring)
+                .overlay {
+                    ZStack {
+                        PlaySymbol().opacity(isPlaying ? 0 : 1)
+                        PauseSymbol().opacity(isPlaying ? 1 : 0)
+                    }
+                    .foregroundStyle(.white)
+                    .animation(reducesMotion ? nil : .echoFast, value: isPlaying)
+                }
         }
+        .brightness(isHovered ? 0.07 : 0)
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+        .onChange(of: targetStage) { _, target in withAnimation(reducesMotion ? nil : .echoFast) { stage = target } }
+        .onChange(of: targetRing) { _, target in withAnimation(reducesMotion ? nil : .echoDefault) { ring = target } }
+    }
+}
+
+private extension Color {
+    /// Darkens by `amount`, and further if white would still be hard to see on it.
+    func darkened(by amount: Double, forWhiteIn environment: EnvironmentValues) -> Color {
+        let color = resolve(in: environment)
+        let parts = [color.red, color.green, color.blue].map { min(max(Double($0), 0), 1) }
+        var scale = 1 - amount
+        func contrastWithWhite() -> Double {
+            let linear = parts.map { pow($0 * scale, 2.2) }
+            return 1.05 / (0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] + 0.05)
+        }
+        while contrastWithWhite() < 3 { scale *= 0.97 }
+        return Color(red: parts[0] * scale, green: parts[1] * scale, blue: parts[2] * scale)
     }
 }
 
