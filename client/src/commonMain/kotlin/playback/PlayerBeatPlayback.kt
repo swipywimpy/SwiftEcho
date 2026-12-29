@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Shares a playback-timed Beat sample between the visual effects on each display frame. */
-internal class PlayerBeatPlayback(
+class PlayerBeatPlayback(
     scope: CoroutineScope,
     private val session: PlayerSession,
     private val entryId: Int,

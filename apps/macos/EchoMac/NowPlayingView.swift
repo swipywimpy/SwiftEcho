@@ -22,7 +22,7 @@ struct NowPlayingView: View {
         .animation(.smooth(duration: 0.4), value: navigation.panel)
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { backdrop }
+        .background { PlayerBackdrop() }
         .environment(\.colorScheme, .dark)
         .navigationTitle("Now Playing")
         .hidesToolbarTitle()
@@ -84,24 +84,6 @@ struct NowPlayingView: View {
         } else {
             text
         }
-    }
-
-    private var backdrop: some View {
-        Color(white: 0.12)
-            .overlay {
-                if let artwork = player.artwork {
-                    Image(nsImage: artwork)
-                        .resizable()
-                        .scaledToFill()
-                        .blur(radius: 80, opaque: true)
-                        .saturation(1.3)
-                }
-            }
-            .overlay(.black.opacity(0.45))
-            .clipped()
-            .ignoresSafeArea()
-            .animation(.easeInOut(duration: 0.6), value: player.artwork)
-            .accessibilityHidden(true)
     }
 }
 

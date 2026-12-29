@@ -1257,7 +1257,7 @@ class PlaybackEngine(
         applyVolumes()
     }
 
-    internal fun setAudioAnalyzerActive(active: Boolean) {
+    fun setAudioAnalyzerActive(active: Boolean) {
         if (audioAnalyzerActive == active) return
         audioAnalyzerActive = active
         decks.forEach { it.syncAudioAnalyzer(active) }

@@ -60,6 +60,9 @@ final class PlayerModel {
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
     @ObservationIgnored private(set) lazy var home = FeedModel(engine.home)
     @ObservationIgnored private(set) lazy var library = FeedModel(engine.library)
+    /// For songs without a cover, made from the app's orange.
+    @ObservationIgnored private(set) lazy var plainColors = CoverColors(engine.plainColors(seed: Int32(bitPattern: 0xFFFF_9500)))
+    @ObservationIgnored private(set) lazy var fluid = engine.fluid
     @ObservationIgnored let settings: SettingsModel
     @ObservationIgnored let extensions: ExtensionsModel
     @ObservationIgnored private(set) lazy var search = SearchModel(engine.search)
@@ -248,7 +251,7 @@ final class PlayerModel {
             ) { [weak self] colors in
                 MainActor.assumeIsolated {
                     guard let self, self.artworkUri == uri else { return }
-                    self.coverColors = colors.map { CoverColors(dark: Color(argb: $0.dark), light: Color(argb: $0.light)) }
+                    self.coverColors = colors.map(CoverColors.init)
                 }
             }
         }
@@ -259,9 +262,19 @@ struct CoverColors: Equatable {
     /// For dark and for light surroundings.
     let dark: Color
     let light: Color
+    /// Fills the player in the Colorful style.
+    let background: Color
+    let fluid: EchoFluidColors
+
+    init(_ colors: EchoCoverColors) {
+        dark = Color(argb: colors.dark)
+        light = Color(argb: colors.light)
+        background = Color(argb: colors.background)
+        fluid = colors.fluid
+    }
 }
 
-private extension Color {
+extension Color {
     init(argb: Int32) {
         func channel(_ shift: Int32) -> Double { Double((argb >> shift) & 0xFF) / 255 }
         self.init(red: channel(16), green: channel(8), blue: channel(0))

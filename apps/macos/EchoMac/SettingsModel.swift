@@ -26,9 +26,24 @@ final class SettingsModel {
 enum AppPreference {
     static let appearance = "appearance"
     static let showsMenuBarPlayer = "showsMenuBarPlayer"
+    static let playerStyle = "playerStyle"
 
     @MainActor static func registerDefaults() {
         UserDefaults.standard.register(defaults: [showsMenuBarPlayer: true])
+    }
+}
+
+/// What the full player is painted with. All but the first are the original Echo's.
+enum PlayerStyle: String, CaseIterable {
+    case blur, colorful, surface, shader
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .blur: "Blur"
+        case .colorful: "Colorful"
+        case .surface: "Surface"
+        case .shader: "Shader"
+        }
     }
 }
 

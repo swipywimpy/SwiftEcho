@@ -12,7 +12,7 @@ struct SettingsView: View {
         @Bindable var navigation = navigation
         TabView(selection: $navigation.settingsTab) {
             GeneralSettings()
-                .frame(height: 150)
+                .frame(height: 285)
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
             PlaybackSettings()
@@ -43,6 +43,7 @@ private struct GeneralSettings: View {
                 ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .onChange(of: appearance) { appearance.apply() }
+            PlayerStylePicker()
             Toggle(isOn: $showsMenuBarPlayer) {
                 Text("Show SwiftEcho in the menu bar")
                 Text("Music keeps playing when you close the window.")

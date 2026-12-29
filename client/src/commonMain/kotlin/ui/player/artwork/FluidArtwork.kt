@@ -26,9 +26,17 @@ internal data class FluidArtwork(val dark: ImageBitmap, val light: ImageBitmap)
 /** Blur once on the artwork worker and grade the shared result for both themes. */
 internal fun prepareFluidArtwork(artwork: ImageBitmap): FluidArtwork {
     val downscaled = readDownscaledArtworkPixels(artwork)
-    val width = downscaled.width
-    val height = downscaled.height
-    val pixels = downscaled.pixels
+    val colors = fluidArtworkColors(downscaled.width, downscaled.height, downscaled.pixels)
+    return FluidArtwork(
+        dark = renderColorGridToBitmap(downscaled.width, downscaled.height, colors.dark),
+        light = renderColorGridToBitmap(downscaled.width, downscaled.height, colors.light),
+    )
+}
+
+class FluidArtworkColors(val dark: IntArray, val light: IntArray)
+
+/** The blurred and graded pixels of [prepareFluidArtwork], for artwork of at most 64 x 64. */
+fun fluidArtworkColors(width: Int, height: Int, pixels: IntArray): FluidArtworkColors {
     var source = FloatArray(pixels.size * 4)
     var target = FloatArray(source.size)
     pixels.forEachIndexed { index, pixel ->
@@ -71,10 +79,7 @@ internal fun prepareFluidArtwork(artwork: ImageBitmap): FluidArtwork {
         darkColors[pixelIndex] = color.vibrantFluidColor(darkSaturation).toArgb()
         lightColors[pixelIndex] = color.vibrantFluidColor(LIGHT_FLUID_SATURATION, shadowLift = 0.45f).toArgb()
     }
-    return FluidArtwork(
-        dark = renderColorGridToBitmap(width, height, darkColors),
-        light = renderColorGridToBitmap(width, height, lightColors),
-    )
+    return FluidArtworkColors(darkColors, lightColors)
 }
 
 private class DownscaledPixels(

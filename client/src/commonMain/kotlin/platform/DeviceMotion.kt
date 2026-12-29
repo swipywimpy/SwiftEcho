@@ -8,7 +8,7 @@ import androidx.compose.ui.geometry.lerp
 import kotlin.math.exp
 
 @Immutable
-internal data class DeviceMotion(
+data class DeviceMotion(
     /** Filtered tilt relative to the viewing pose, bounded to [-1, 1] on each screen axis. */
     val tilt: Offset = Offset.Zero,
     /** Gravity-removed acceleration, in g, pointing in the screen-space inertial direction. */

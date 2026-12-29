@@ -1,0 +1,104 @@
+import SwiftUI
+
+/// What the full player is painted on, in the style chosen in Settings.
+struct PlayerBackdrop: View {
+    @Environment(PlayerModel.self) private var player
+    @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.blur
+
+    private var colors: CoverColors { player.coverColors ?? player.plainColors }
+
+    var body: some View {
+        ZStack {
+            switch style {
+            case .blur: blur
+            case .colorful: colors.background
+            case .surface: Self.surface
+            case .shader: FluidBackground(motion: player.fluid, colors: colors.fluid)
+            }
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.6), value: player.artwork)
+        .animation(.easeInOut(duration: 0.6), value: colors)
+        .accessibilityHidden(true)
+    }
+
+    static let surface = Color(white: 0.12)
+
+    private var blur: some View {
+        Self.surface
+            .overlay {
+                if let artwork = player.artwork {
+                    Image(nsImage: artwork)
+                        .resizable()
+                        .scaledToFill()
+                        .blur(radius: 80, opaque: true)
+                        .saturation(1.3)
+                }
+            }
+            .overlay(.black.opacity(0.45))
+    }
+}
+
+/// One small player for each style, in the colours of the current song.
+struct PlayerStylePicker: View {
+    @Environment(PlayerModel.self) private var player
+    @AppStorage(AppPreference.playerStyle) private var style = PlayerStyle.blur
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Player Style")
+            HStack(spacing: 12) {
+                ForEach(PlayerStyle.allCases, id: \.self) { option in
+                    let isSelected = option == style
+                    Button { style = option } label: {
+                        VStack(spacing: 6) {
+                            preview(option)
+                                .frame(height: 76)
+                                .frame(maxWidth: .infinity)
+                                .clipShape(.rect(cornerRadius: 10))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .strokeBorder(
+                                            isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator),
+                                            lineWidth: isSelected ? 3 : 1
+                                        )
+                                }
+                            Text(option.title)
+                                .font(.callout)
+                                .fontWeight(isSelected ? .semibold : .regular)
+                                .foregroundStyle(isSelected ? .primary : .secondary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func preview(_ option: PlayerStyle) -> some View {
+        let colors = player.coverColors ?? player.plainColors
+        return ZStack {
+            switch option {
+            case .blur:
+                PlayerBackdrop.surface
+                if let artwork = player.artwork {
+                    Color.clear.overlay {
+                        Image(nsImage: artwork).resizable().scaledToFill().blur(radius: 14, opaque: true).saturation(1.3)
+                    }
+                }
+                Color.black.opacity(0.45)
+            case .colorful: colors.background
+            case .surface: PlayerBackdrop.surface
+            case .shader: FluidBackground(motion: nil, colors: colors.fluid)
+            }
+            Image("MenuBarIcon").renderingMode(.template).resizable().scaledToFit()
+                .frame(width: 30)
+                .foregroundStyle(colors.dark)
+        }
+        .environment(\.colorScheme, .dark)
+    }
+}

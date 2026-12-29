@@ -120,7 +120,7 @@ private class DirectionalFluidField {
  * Combines directional motion inertia with non-snapping internal wave phase evolution
  * and gentle curl vortices so beats and shakes reshape the fluid instead of wobbling the viewport.
  */
-internal class FluidFlowState(
+class FluidFlowState(
     initialElapsedSeconds: Float = 0f,
     bassSeed: Int = Random.nextInt(),
 ) {

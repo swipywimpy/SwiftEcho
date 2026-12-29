@@ -11,13 +11,13 @@ private const val LIGHT_FLUID_MIN_LUMINANCE = 0.48f
 
 // Keep the same visible grain amplitude as when it was under the 25% surface scrim.
 internal const val FLUID_SHADER_GRAIN_INTENSITY = FILM_GRAIN_INTENSITY * 0.75f
-internal const val DARK_FLUID_SATURATION = 1.45f
+const val DARK_FLUID_SATURATION = 1.45f
 internal const val LIGHT_FLUID_SATURATION = 2.65f
 
-internal data class FluidColorBounds(val darkest: Color, val brightest: Color)
-internal data class FluidToneRange(val shadow: Float, val highlight: Float)
+data class FluidColorBounds(val darkest: Color, val brightest: Color)
+data class FluidToneRange(val shadow: Float, val highlight: Float)
 
-internal fun fluidToneRange(text: Color, dark: Boolean): FluidToneRange {
+fun fluidToneRange(text: Color, dark: Boolean): FluidToneRange {
     val textLuminance = text.luminance()
     if (dark) {
         val highlight = ((textLuminance + 0.05f) / FLUID_TEXT_CONTRAST - 0.05f)
@@ -32,7 +32,7 @@ internal fun fluidToneRange(text: Color, dark: Boolean): FluidToneRange {
     return FluidToneRange(shadow, maxOf(shadow, 0.91f))
 }
 
-internal data class FluidColorGrade(val multiplier: Color, val offset: Color) {
+data class FluidColorGrade(val multiplier: Color, val offset: Color) {
     fun apply(color: Color): Color = Color(
         color.red * multiplier.red + offset.red,
         color.green * multiplier.green + offset.green,
@@ -41,7 +41,7 @@ internal data class FluidColorGrade(val multiplier: Color, val offset: Color) {
 }
 
 /** The cached cover is at most 64px. These channel bounds also bound bilinear samples. */
-internal fun fluidArtworkBounds(image: ImageBitmap?): FluidColorBounds? {
+fun fluidArtworkBounds(image: ImageBitmap?): FluidColorBounds? {
     if (image == null) return null
     val pixels = IntArray(image.width * image.height)
     image.readPixels(pixels)
@@ -66,7 +66,7 @@ internal fun fluidArtworkBounds(image: ImageBitmap?): FluidColorBounds? {
 }
 
 /** Lift the luma and boost channel separation together, preserving hue at the gamut limit. */
-internal fun Color.vibrantFluidColor(
+fun Color.vibrantFluidColor(
     saturation: Float = DARK_FLUID_SATURATION,
     shadowLift: Float = 0f,
 ): Color {
@@ -83,7 +83,7 @@ internal fun Color.vibrantFluidColor(
     return copy(red = boost(red), green = boost(green), blue = boost(blue))
 }
 
-internal fun fluidColorGrade(
+fun fluidColorGrade(
     bounds: FluidColorBounds?,
     primaryContainer: Color,
     mainColor: Color,

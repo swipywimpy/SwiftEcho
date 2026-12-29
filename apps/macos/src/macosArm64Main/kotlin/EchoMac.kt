@@ -227,11 +227,16 @@ class EchoMac(resourceRoot: String, dataName: String) {
         }
     }
 
+    /** Colours made from [seed], for when there is no cover. */
+    fun plainColors(seed: Int): EchoCoverColors = coverColors(seed)
+
     // endregion
 
     val settings = EchoSettings(runtime, scope)
 
     val extensions = EchoExtensions(runtime, scope, ::selectSource)
+
+    val fluid: EchoFluid by lazy { EchoFluid(session, scope) }
 
     val lyrics: EchoLyrics by lazy { EchoLyrics(runtime, scope) }
 
