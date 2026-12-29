@@ -21,7 +21,7 @@ struct EchoMacApp: App {
                 .environment(delegate.player)
                 .environment(delegate.navigation)
         }
-        MenuBarExtra("SwiftEcho", systemImage: "music.note", isInserted: $showsMenuBarPlayer) {
+        MenuBarExtra("SwiftEcho", image: "MenuBarIcon", isInserted: $showsMenuBarPlayer) {
             MenuBarPlayer().environment(delegate.player)
         }
         .menuBarExtraStyle(.window)
