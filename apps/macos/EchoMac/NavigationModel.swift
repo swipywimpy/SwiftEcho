@@ -39,7 +39,7 @@ final class NavigationModel {
 
     private(set) var route: MainRoute
     private var paths: [MainRoute: [Destination]] = [:]
-    /// Shows beside the full player, or floats over the pages.
+    /// Shows beside the full player or the pages.
     private(set) var panel: PanelKind?
     var settingsTab = SettingsTab.general
 
@@ -81,6 +81,12 @@ final class NavigationModel {
             }
         }
     }
+
+    var showsDockedPanel: Bool { panel != nil && player.hasMedia && !showsPlayer }
+
+    /// Follows `showsDockedPanel` once the panel's content is ready to slide in.
+    var isDockedPanelOpen = false
+    var dockedPanelWidth: Double { isDockedPanelOpen ? DockedPanel.width : 0 }
 
     func toggle(_ kind: PanelKind) { panel = panel == kind ? nil : kind }
 

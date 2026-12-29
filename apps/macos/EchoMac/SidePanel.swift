@@ -17,24 +17,70 @@ struct SidePanel: View {
     }
 }
 
-/// The panel that floats over the pages, above the player bar.
-struct FloatingPanel: View {
+/// The panel along the right edge of the window, beside the pages and as tall as the window.
+/// Not `inspector`, whose slide stops short whenever anything else updates meanwhile.
+struct DockedPanel: View {
+    static let width = 256.0
     @Environment(\.colorScheme) private var colorScheme
-    let kind: PanelKind
+    /// Nil while closed.
+    let kind: PanelKind?
+    /// Whether it has slid in from past the edge, which must come after `kind`: new content would not slide along.
+    let isOpen: Bool
+    /// Stays in view while the panel slides shut.
+    @State private var lastKind: PanelKind?
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18)
-        let isDark = colorScheme == .dark
-        SidePanel(kind: kind)
-            .frame(width: 330)
-            .frame(maxHeight: .infinity)
-            .background {
-                shape.fill(.ultraThickMaterial)
-                shape.fill(isDark ? .black.opacity(0.25) : .white.opacity(0.5))
+        ZStack {
+            SidebarMaterial()
+            // The material alone comes out greyer than the sidebar.
+            colorScheme == .dark ? Color.black.opacity(0.35) : Color.white.opacity(0.5)
+            if let shown = kind ?? lastKind {
+                SidePanel(kind: shown)
+                    // Lyrics fade out at the top of the window. The queue's header sits below the toolbar.
+                    .padding(.top, shown == .queue ? 44 : 0)
+                    .transition(.identity)
             }
-            .clipShape(shape)
-            .overlay { shape.stroke(.primary.opacity(0.12), lineWidth: 0.5) }
-            .shadow(color: .black.opacity(isDark ? 0.35 : 0.18), radius: 24, y: 8)
+        }
+        .frame(width: Self.width)
+        .frame(maxHeight: .infinity)
+        .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 1) }
+        .ignoresSafeArea()
+        .offset(x: isOpen ? 0 : Self.width)
+        .accessibilityHidden(!isOpen)
+        .task(id: kind) {
+            if kind == nil { try? await Task.sleep(for: .seconds(0.6)) }
+            if !Task.isCancelled { lastKind = kind }
+        }
+    }
+}
+
+/// The same backing as the sidebar's.
+private struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// Goes last in a page's toolbar, which spans the window, to keep the page's controls off the panel.
+struct DockedPanelGap: ToolbarContent {
+    @Environment(NavigationModel.self) private var navigation
+
+    var body: some ToolbarContent {
+        if navigation.showsDockedPanel {
+            if #available(macOS 26, *) {
+                ToolbarItem(placement: .primaryAction) { gap }.sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .primaryAction) { gap }
+            }
+        }
+    }
+
+    private var gap: some View {
+        Color.clear.frame(width: DockedPanel.width + 4, height: 1).accessibilityHidden(true)
     }
 }
 

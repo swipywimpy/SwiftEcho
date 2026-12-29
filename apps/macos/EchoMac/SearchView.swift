@@ -46,6 +46,7 @@ struct SearchView: View {
             if showsSources {
                 ToolbarItem(placement: .primaryAction) { sourcePicker }
             }
+            DockedPanelGap()
         }
         .task(id: search.wantsFocus) { await takeFocus() }
         .onChange(of: suggestions) { highlighted = nil }

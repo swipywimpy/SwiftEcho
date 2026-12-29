@@ -2,12 +2,14 @@ import EchoKit
 import SwiftUI
 
 extension View {
-    /// Lets a page scroll clear of the floating player.
-    func clearsMiniPlayer() -> some View { modifier(MiniPlayerClearance()) }
+    /// Lets a page scroll clear of the floating player, and end where the docked panel starts.
+    /// For each page rather than their stack, which gives opened pages the full width regardless.
+    func clearsPlayer() -> some View { modifier(PlayerClearance()) }
 }
 
-private struct MiniPlayerClearance: ViewModifier {
+private struct PlayerClearance: ViewModifier {
     @Environment(PlayerModel.self) private var player
+    @Environment(NavigationModel.self) private var navigation
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
@@ -15,7 +17,15 @@ private struct MiniPlayerClearance: ViewModifier {
                 Color.clear.frame(height: MiniPlayerView.height + 32).allowsHitTesting(false)
             }
         }
+        .padding(.trailing, navigation.dockedPanelWidth)
+        // Opened pages do not take part in the window's animation.
+        .animation(.dockedPanel, value: navigation.isDockedPanelOpen)
     }
+}
+
+extension Animation {
+    /// Moves the docked panel, the page and the player together.
+    static let dockedPanel = Animation.smooth(duration: 0.3)
 }
 
 /// Floats over every page, which scrolls behind it.

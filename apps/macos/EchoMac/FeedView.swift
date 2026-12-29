@@ -109,6 +109,7 @@ struct FilterField: ToolbarContent {
                 .frame(width: 180)
             }
         }
+        DockedPanelGap()
     }
 }
 

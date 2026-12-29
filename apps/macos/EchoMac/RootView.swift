@@ -44,21 +44,21 @@ struct RootView: View {
         .overlay(alignment: .bottomLeading) {
             if player.hasMedia, !navigation.showsPlayer {
                 MiniPlayerView()
+                    .padding(.trailing, navigation.dockedPanelWidth)
                     .frame(width: detailFrame.width)
                     .offset(x: detailFrame.minX)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .overlay(alignment: .trailing) {
-            if let panel = navigation.panel, player.hasMedia, !navigation.showsPlayer {
-                FloatingPanel(kind: panel)
-                    .padding(.trailing, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, MiniPlayerView.height + 31)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-            }
+            DockedPanel(kind: navigation.showsDockedPanel ? navigation.panel : nil, isOpen: navigation.isDockedPanelOpen)
         }
-        .animation(.smooth(duration: 0.35), value: navigation.panel)
+        .animation(.dockedPanel, value: navigation.isDockedPanelOpen)
+        .task(id: navigation.showsDockedPanel) {
+            // Time for the panel's content to be laid out first.
+            if navigation.showsDockedPanel { try? await Task.sleep(for: .milliseconds(30)) }
+            if !Task.isCancelled { navigation.isDockedPanelOpen = navigation.showsDockedPanel }
+        }
         .animation(.smooth(duration: 0.35), value: navigation.showsPlayer)
         .onChange(of: navigation.showsPlayer, initial: true) { _, showsPlayer in
             if showsPlayer { columnsBeforePlayer = columns }
@@ -66,7 +66,8 @@ struct RootView: View {
         }
         .animation(.smooth(duration: 0.35), value: player.hasMedia)
         .onChange(of: player.selectedSource) { navigation.closeOpenedPages() }
-        .frame(minWidth: 760, minHeight: 500)
+        // The player needs this much beside the panel, so a small window grows for it.
+        .frame(minWidth: navigation.isDockedPanelOpen ? 960 : 760, minHeight: 500)
         .dropDestination(for: URL.self) { urls, _ in
             player.open(urls)
             return !urls.isEmpty
@@ -113,13 +114,13 @@ private struct DetailView: View {
         @Bindable var player = player
         NavigationStack(path: $navigation.path) {
             RouteView(route: navigation.route)
-                .clearsMiniPlayer()
+                .clearsPlayer()
                 .navigationDestination(for: Destination.self) { destination in
                     switch destination {
                     case .feed(let link):
-                        FeedView(feed: navigation.feed(for: link), title: link.title).clearsMiniPlayer()
+                        FeedView(feed: navigation.feed(for: link), title: link.title).clearsPlayer()
                     case .media(let link):
-                        MediaPageView(page: navigation.page(for: link), title: link.title).clearsMiniPlayer()
+                        MediaPageView(page: navigation.page(for: link), title: link.title).clearsPlayer()
                     case .player:
                         NowPlayingView()
                     }
