@@ -113,8 +113,8 @@ private enum Metrics {
     static let stroke = 3.5
     static let gap = 4.25
     static let symbol = 30.0
-    /// The square, once the ring around it is gone.
-    static let square = 41.0
+    /// The square, once the ring around it is gone. It covers as much as the whole flower, so they look the same size.
+    static let square = 45.3
 
     /// How much of its full size the button takes up. Only the square is smaller, and never while it has its ring.
     static func scale(stage: Double, ring: Double) -> Double {
