@@ -98,6 +98,8 @@ struct PanelButton: View {
         .labelStyle(.iconOnly)
         .font(.system(size: 15))
         .buttonStyle(PlayerButtonStyle(isOn: isOn))
+        // Without this, a clicked button jumps to where the controls are sliding, as clicks turn its animations off.
+        .geometryGroup()
         .help(kind == .lyrics ? "Lyrics" : "Queue")
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
