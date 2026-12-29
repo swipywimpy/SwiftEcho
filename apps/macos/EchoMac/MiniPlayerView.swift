@@ -93,11 +93,23 @@ struct MiniPlayerView: View {
         [player.artist, player.album].filter { !$0.isEmpty }.joined(separator: " — ")
     }
 
+    /// As tall for a video as for a cover, and as wide as the video's shape makes it.
+    @ViewBuilder private var cover: some View {
+        if let video = player.video {
+            // Only the very widest videos end up less tall.
+            let scale = min(34 / video.size.height, 90 / video.size.width)
+            VideoPicture(player: video.player)
+                .frame(width: video.size.width * scale, height: video.size.height * scale)
+                .clipShape(.rect(cornerRadius: 4))
+        } else {
+            ArtworkView(image: player.artwork, cornerRadius: 4).frame(width: 34, height: 34)
+        }
+    }
+
     private var nowPlaying: some View {
         HStack(spacing: 8) {
             Button { navigation.showsPlayer = true } label: {
-                ArtworkView(image: player.artwork, cornerRadius: 4)
-                    .frame(width: 34, height: 34)
+                cover
                     .overlay {
                         if isCoverHovered, !isScrubbing {
                             RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.45))
@@ -148,6 +160,7 @@ struct MiniPlayerView: View {
             SeekBar(style: isScrubbing ? .scrubbing : .line, isScrubbing: $isScrubbing)
         }
         .animation(.smooth(duration: 0.2), value: isScrubbing)
+        .animation(.smooth(duration: 0.3), value: player.video)
     }
 }
 

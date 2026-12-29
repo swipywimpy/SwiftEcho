@@ -115,7 +115,7 @@ struct FullScreenVideo: View {
 }
 
 /// Draws what the engine's player shows, without distorting it.
-private struct VideoPicture: NSViewRepresentable {
+struct VideoPicture: NSViewRepresentable {
     @Environment(PlayerModel.self) private var model
     let player: AVPlayer
 
