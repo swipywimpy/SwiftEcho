@@ -11,11 +11,8 @@ struct EchoPlayButton: View {
     let size: Double
     let action: () -> Void
 
-    /// Echo's own colours are pastels in the dark, which white symbols would get lost on.
     private var color: Color {
-        let isDark = environment.colorScheme == .dark
-        let color = (isDark ? colors?.dark : colors?.light) ?? .accentColor
-        return color.darkened(by: isDark ? 0.2 : 0, forWhiteIn: environment)
+        ((environment.colorScheme == .dark ? colors?.dark : colors?.light) ?? .accentColor).showingWhite(in: environment)
     }
 
     var body: some View {
@@ -89,16 +86,16 @@ private struct EchoPlayMark: View {
 }
 
 private extension Color {
-    /// Darkens by `amount`, and further if white would still be hard to see on it.
-    func darkened(by amount: Double, forWhiteIn environment: EnvironmentValues) -> Color {
+    /// Darkens only the palest colours, which white symbols would get lost on.
+    func showingWhite(in environment: EnvironmentValues) -> Color {
         let color = resolve(in: environment)
         let parts = [color.red, color.green, color.blue].map { min(max(Double($0), 0), 1) }
-        var scale = 1 - amount
+        var scale = 1.0
         func contrastWithWhite() -> Double {
             let linear = parts.map { pow($0 * scale, 2.2) }
             return 1.05 / (0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] + 0.05)
         }
-        while contrastWithWhite() < 3 { scale *= 0.97 }
+        while contrastWithWhite() < 2.3 { scale *= 0.97 }
         return Color(red: parts[0] * scale, green: parts[1] * scale, blue: parts[2] * scale)
     }
 }
