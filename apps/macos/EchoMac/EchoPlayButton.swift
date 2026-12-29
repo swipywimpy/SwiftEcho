@@ -58,16 +58,14 @@ private struct EchoPlayMark: View {
     }
 
     private func glassRing(@ViewBuilder mask: () -> some View) -> some View {
-        TintedGlass(shape: EchoRing(stage: stage, ring: ring, weight: ringWeight)).mask(mask)
+        TintedGlass(shape: EchoRing(stage: stage, ring: ring)).mask(mask)
     }
 
     /// In light mode the glass spreads past its shape, which shows on something this thin.
     private func ringMask(start: Double = 0, sweep: Double = 1) -> EchoRing {
-        EchoRing(stage: stage, ring: ring, weight: colorScheme == .dark ? 1.5 : ringWeight, start: start, sweep: sweep)
+        EchoRing(stage: stage, ring: ring, weight: colorScheme == .dark ? 1.5 : 1, start: start, sweep: sweep)
     }
 
-    // Dark on light looks heavier than light on dark, so there the ring is finer.
-    private var ringWeight: Double { colorScheme == .dark ? 1 : 0.75 }
     private var targetStage: Double { isPressed ? 1 : isPlaying ? 0 : 2 }
     private var targetRing: Double { isPlaying && !isLoading ? 0 : 1 }
 
