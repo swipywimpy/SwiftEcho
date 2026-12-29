@@ -71,6 +71,9 @@ struct QueueView: View {
             .scrollContentBackground(.hidden)
             .onGeometryChange(for: Double.self) { $0.size.height } action: { listHeight = $0 }
             .fadesEdges(top: 0, bottom: 60)
+            // Shows up in its place, rather than jumping there in view.
+            .opacity(hasScrolled ? 1 : 0)
+            .animation(.easeOut(duration: 0.2), value: hasScrolled)
             .task(id: listHeight) {
                 guard listHeight > 0, !hasScrolled else { return }
                 // The list only knows its rows once it has been laid out, and ignores this before then.

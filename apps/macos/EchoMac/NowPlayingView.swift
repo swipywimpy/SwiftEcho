@@ -22,19 +22,6 @@ struct NowPlayingView: View {
         .animation(.smooth(duration: 0.4), value: navigation.panel)
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { PlayerBackdrop() }
-        // Beside the window's own buttons.
-        .overlay(alignment: .topLeading) {
-            Button("Hide Full Player", systemImage: "chevron.down") { navigation.showsPlayer = false }
-                .labelStyle(.iconOnly)
-                .font(.system(size: 14, weight: .semibold))
-                .buttonStyle(CloseButtonStyle())
-                .keyboardShortcut(.cancelAction)
-                .help("Hide Full Player")
-                .padding(.leading, 92)
-                .padding(.top, 9)
-                .ignoresSafeArea()
-        }
         .environment(\.colorScheme, .dark)
     }
 
@@ -96,12 +83,29 @@ struct NowPlayingView: View {
     }
 }
 
-private struct CloseButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(width: 34, height: 34)
-            .clearGlass(in: .circle)
-            .contentShape(.circle)
+/// Sits beside the window's own buttons.
+struct HidePlayerButton: View {
+    @Environment(NavigationModel.self) private var navigation
+
+    var body: some View {
+        Button("Hide Full Player", systemImage: "chevron.down") { navigation.showsPlayer = false }
+            .labelStyle(.iconOnly)
+            .font(.system(size: 14, weight: .semibold))
+            .buttonStyle(Style())
+            .keyboardShortcut(.cancelAction)
+            .help("Hide Full Player")
+            .padding(.leading, 92)
+            .padding(.top, 9)
+            .environment(\.colorScheme, .dark)
+    }
+
+    private struct Style: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .frame(width: 34, height: 34)
+                .clearGlass(in: .circle)
+                .contentShape(.circle)
+        }
     }
 }
 

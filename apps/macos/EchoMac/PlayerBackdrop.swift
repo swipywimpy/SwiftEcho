@@ -17,7 +17,6 @@ struct PlayerBackdrop: View {
             }
         }
         .clipped()
-        .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.6), value: player.artwork)
         .animation(.easeInOut(duration: 0.6), value: colors)
         .accessibilityHidden(true)

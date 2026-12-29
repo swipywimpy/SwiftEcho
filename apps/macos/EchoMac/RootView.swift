@@ -55,12 +55,24 @@ struct RootView: View {
         .animation(.dockedPanel, value: navigation.isDockedPanelOpen)
         // Glides over everything else, which stays where it is.
         .overlay {
-            if navigation.showsPlayer {
-                NowPlayingView()
-                    // Keeps clicks from the page behind it.
-                    .background { ClickShield().ignoresSafeArea() }
-                    .accessibilityAddTraits(.isModal)
-                    .transition(.offset(y: detailFrame.maxY + 60))
+            GeometryReader { window in
+                ZStack {
+                    if navigation.showsPlayer {
+                        NowPlayingView()
+                            // Fixed, as the safe area only counts once the player has reached it.
+                            .padding(.top, window.safeAreaInsets.top)
+                            // Keeps clicks from the page behind it.
+                            .background { ClickShield() }
+                            .background { PlayerBackdrop() }
+                            .overlay(alignment: .topLeading) { HidePlayerButton() }
+                            .accessibilityAddTraits(.isModal)
+                            // Everything in it moves as one.
+                            .geometryGroup()
+                            .transition(.offset(y: window.size.height + window.safeAreaInsets.top))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
             }
         }
         .task(id: navigation.showsDockedPanel) {
