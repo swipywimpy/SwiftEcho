@@ -50,7 +50,7 @@ internal class LocalAudioReader(private val artworkDirectory: String) {
         LocalAudioFile(
             uri = fileUri(path),
             fileName = fileName,
-            mimeType = guessAudioMimeType(fileName),
+            mimeType = videoMimeType(fileName) ?: guessAudioMimeType(fileName),
             title = metadata?.takeUnless { it.titleFromFilename }?.title,
             artist = metadata?.artists.orEmpty().joinToString(", "),
             album = metadata?.album.orEmpty(),
@@ -80,6 +80,14 @@ internal class LocalAudioReader(private val artworkDirectory: String) {
 
     private fun fileUri(path: String): String =
         NSURL.fileURLWithPath(path).absoluteString ?: "file://$path"
+}
+
+/** Null for everything but the video files macOS can play. */
+internal fun videoMimeType(fileName: String): String? = when (fileName.substringAfterLast('.', "").lowercase()) {
+    "mp4" -> "video/mp4"
+    "m4v" -> "video/x-m4v"
+    "mov" -> "video/quicktime"
+    else -> null
 }
 
 private class FileHandleSource(

@@ -120,7 +120,7 @@ struct PlayerCommands: Commands {
             Button("Check for Updates…") { Task { await updates.check() } }
         }
         CommandGroup(replacing: .newItem) {
-            Button("Open Audio…") { player.isChoosingFiles = true }
+            Button("Open File…") { player.isChoosingFiles = true }
                 .keyboardShortcut("o")
             Button("Add Music Folder…") { player.isChoosingFolder = true }
             Button("Add Extension…") { player.isChoosingExtension = true }

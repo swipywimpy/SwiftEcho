@@ -10,10 +10,10 @@ SwiftEcho is not an official Echo app. Please report its problems here, not to E
 - Plays music from Echo extensions and from folders and files on your Mac
 - Home, Search and Library, with album, artist and playlist pages
 - Lyrics, word by word where an extension offers them, and a queue you can rearrange
-- A full-window player in four styles
+- A full-window player in four styles, which also plays videos
 - Controls in the menu bar
 
-Video does not work yet, and neither do extensions that draw their own interface. SwiftEcho comes without any
+Extensions that draw their own interface do not work yet. SwiftEcho comes without any
 streaming extensions: add them from a file, a link or a shortcode.
 
 ## Install

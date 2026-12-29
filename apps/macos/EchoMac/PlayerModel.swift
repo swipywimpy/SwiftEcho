@@ -1,4 +1,6 @@
+import AVFoundation
 import AppKit
+import Combine
 import EchoKit
 import Observation
 import SwiftUI
@@ -32,6 +34,8 @@ final class PlayerModel {
     private(set) var canStartRadio = false
     private(set) var canShare = false
     private(set) var audioQuality: EchoAudioQuality?
+    /// Set while what plays has a picture. Extensions don't always say so, which is why the player itself is asked.
+    private(set) var video: Video?
     private(set) var queue: [EchoQueueItem] = []
     /// Nil until lyrics are first shown.
     private(set) var lyrics: EchoLyricsState?
@@ -46,6 +50,11 @@ final class PlayerModel {
     /// How many extensions are being added right now.
     private(set) var pendingExtensions = 0
 
+    struct Video: Equatable {
+        let player: AVPlayer
+        let size: CGSize
+    }
+
     struct PlayerError: Identifiable {
         let id: Int64
         let header: String
@@ -54,6 +63,7 @@ final class PlayerModel {
 
     @ObservationIgnored private let engine: EchoMac
     @ObservationIgnored private var subscriptions: [EchoSubscription] = []
+    @ObservationIgnored private var videoSize: AnyCancellable?
     @ObservationIgnored private var lyricsSubscription: EchoSubscription?
     @ObservationIgnored private var lyricsViewers = 0
     @ObservationIgnored private var artworkUri: String?
@@ -94,6 +104,9 @@ final class PlayerModel {
             engine.observeAudioQuality { [weak self] quality in
                 MainActor.assumeIsolated { self?.audioQuality = quality }
             },
+            engine.observeVideoPlayer { [weak self] player in
+                MainActor.assumeIsolated { self?.watchVideo(of: player) }
+            },
             engine.observeErrors { [weak self] errors in
                 MainActor.assumeIsolated {
                     self?.error = errors.first.map {
@@ -110,7 +123,30 @@ final class PlayerModel {
         ]
     }
 
-    /// Plays audio files and adds extension packages.
+    private func watchVideo(of player: AVPlayer?) {
+        guard let player else {
+            videoSize = nil
+            video = nil
+            return
+        }
+        videoSize = player.publisher(for: \.currentItem)
+            .map { item in
+                item?.publisher(for: \.presentationSize).eraseToAnyPublisher() ?? Just(.zero).eraseToAnyPublisher()
+            }
+            .switchToLatest()
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] size in
+                MainActor.assumeIsolated {
+                    self?.video = size.width > 0 && size.height > 0 ? Video(player: player, size: size) : nil
+                }
+            }
+    }
+
+    /// Call the result once the video is off the screen.
+    func showVideo() -> () -> Void { engine.showVideo().cancel }
+
+    /// Plays audio and video files and adds extension packages.
     func open(_ urls: [URL]) {
         let files = urls.filter(\.isFileURL)
         let packages = files.filter { $0.pathExtension.lowercased() == Self.extensionSuffix }

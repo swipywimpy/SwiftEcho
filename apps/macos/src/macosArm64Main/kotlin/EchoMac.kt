@@ -19,7 +19,9 @@ import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
 import dev.brahmkshatriya.echo.app.ui.media.MediaViewModel
 import dev.brahmkshatriya.echo.app.ui.player.components.formatQualityOptionSubtitle
 import dev.brahmkshatriya.echo.app.ui.player.components.formatQualityOptionTitle
+import dev.brahmkshatriya.echo.extensions.kmplayer.avPlayer
 import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
+import dev.brahmkshatriya.echo.extensions.kmplayer.registerVideoSurface
 import dev.brahmkshatriya.echo.offline.MusicRoot
 import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
 import dev.brahmkshatriya.echo.offline.OfflineLibraryController
@@ -42,6 +44,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import platform.AVFoundation.AVPlayer
 import platform.Foundation.NSData
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSURL
@@ -127,6 +130,16 @@ class EchoMac(resourceRoot: String, dataName: String) {
     /** Null while nothing is loaded. */
     fun observeAudioQuality(onChange: (EchoAudioQuality?) -> Unit): EchoSubscription =
         observe(::audioQuality, onChange)
+
+    /** The player behind what is playing. It changes between songs, and may not have a picture. */
+    fun observeVideoPlayer(onChange: (AVPlayer?) -> Unit): EchoSubscription =
+        observe({ session.activeDeck }) { onChange(it?.avPlayer()) }
+
+    /** Call while the video is on screen, and cancel the result when it no longer is. */
+    fun showVideo(): EchoSubscription {
+        val surface = session.activeDeck?.registerVideoSurface()
+        return EchoSubscription { surface?.close() }
+    }
 
     fun observeErrors(onChange: (List<EchoPlaybackError>) -> Unit): EchoSubscription =
         observe(
@@ -410,9 +423,9 @@ class EchoMac(resourceRoot: String, dataName: String) {
 
     // region Playback
 
-    /** Replaces the queue with [paths]. [onResult] gets false when none of them is playable audio. */
+    /** Replaces the queue with [paths]. [onResult] gets false when none of them can be played. */
     fun playLocalFiles(paths: List<String>, onResult: (Boolean) -> Unit) {
-        val playable = paths.filter { isPlayableAudioFile(it.substringAfterLast('/')) }
+        val playable = paths.filter { isPlayableAudioFile(it.substringAfterLast('/')) || videoMimeType(it) != null }
         if (playable.isEmpty()) {
             onResult(false)
             return

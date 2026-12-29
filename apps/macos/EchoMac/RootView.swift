@@ -58,7 +58,9 @@ struct RootView: View {
         .overlay {
             GeometryReader { window in
                 ZStack {
-                    if navigation.showsPlayer {
+                    if navigation.showsVideoFullScreen {
+                        FullScreenVideo().background { ClickShield() }.transition(.opacity)
+                    } else if navigation.showsPlayer {
                         NowPlayingView()
                             // Fixed, as the safe area only counts once the player has reached it.
                             .padding(.top, window.safeAreaInsets.top)
@@ -86,10 +88,15 @@ struct RootView: View {
             if !Task.isCancelled { navigation.isDockedPanelOpen = navigation.showsDockedPanel }
         }
         .animation(.smooth(duration: 0.3), value: navigation.showsPlayer)
+        .animation(.smooth(duration: 0.3), value: navigation.showsVideoFullScreen)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) { _ in
+            navigation.showsVideoFullScreen = false
+        }
         // Arrow keys would change the page underneath.
         .onChange(of: navigation.showsPlayer) { isSidebarFocused = !navigation.showsPlayer }
         .animation(.smooth(duration: 0.35), value: player.hasMedia)
         .onChange(of: player.selectedSource) { navigation.closeOpenedPages() }
+        .modifier(FullScreenToolbar(isHidden: navigation.showsPlayer, isVideo: navigation.showsVideoFullScreen))
         // The player needs this much beside the panel, so a small window grows for it.
         .frame(minWidth: navigation.isDockedPanelOpen ? 960 : 760, minHeight: 500)
         .dropDestination(for: URL.self) { urls, _ in
@@ -98,7 +105,7 @@ struct RootView: View {
         }
         .fileImporter(
             isPresented: $player.isChoosingFiles,
-            allowedContentTypes: [.audio],
+            allowedContentTypes: [.audio, .movie],
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result { player.open(urls) }
@@ -126,6 +133,21 @@ struct RootView: View {
             Button("OK") { player.dismissError() }
         } message: { error in
             Text(error.message)
+        }
+    }
+}
+
+/// In full screen the toolbar gets a strip of its own, in front of the full player. Hides that until the pointer
+/// goes to the top.
+private struct FullScreenToolbar: ViewModifier {
+    let isHidden: Bool
+    let isVideo: Bool
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content.windowToolbarFullScreenVisibility(isHidden ? .onHover : .automatic)
+        } else {
+            content.toolbar(isVideo ? .hidden : .automatic, for: .windowToolbar)
         }
     }
 }

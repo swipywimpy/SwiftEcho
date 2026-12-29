@@ -56,6 +56,13 @@ class LocalAudioReaderTest {
         assertNull(song.title)
     }
 
+    @Test
+    fun videosAreToldFromSongs() {
+        assertEquals("video/quicktime", videoMimeType("Clip.MOV"))
+        assertEquals("video/mp4", read("clip.mp4", ByteArray(64)).mimeType)
+        assertNull(videoMimeType("song.m4a"))
+    }
+
     private fun read(name: String, bytes: ByteArray): LocalAudioFile {
         val path = "$folder/$name"
         val file = checkNotNull(fopen(path, "wb"))

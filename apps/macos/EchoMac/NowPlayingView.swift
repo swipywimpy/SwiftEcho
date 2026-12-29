@@ -1,7 +1,7 @@
 import EchoKit
 import SwiftUI
 
-/// The full player, over a blurred copy of the artwork.
+/// The full player, over a blurred copy of the artwork. A video takes the place of the cover.
 struct NowPlayingView: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
@@ -22,6 +22,7 @@ struct NowPlayingView: View {
             }
         }
         .animation(.smooth(duration: 0.4), value: navigation.panel)
+        .animation(.smooth(duration: 0.4), value: player.video)
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
@@ -29,11 +30,21 @@ struct NowPlayingView: View {
 
     private var controls: some View {
         VStack(spacing: 22) {
-            ArtworkView(image: player.artwork)
-                .frame(maxWidth: 440, maxHeight: 440)
-                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                .scaleEffect(player.isPlaying ? 1 : 0.92)
-                .animation(.spring(duration: 0.45, bounce: 0.25), value: player.isPlaying)
+            if let video = player.video {
+                VideoPane(video: video)
+                    .frame(maxWidth: 960)
+                    .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+                    // Keeps clear of the buttons in the window's corners.
+                    .padding(.top, 24)
+                    .transition(.opacity)
+            } else {
+                ArtworkView(image: player.artwork)
+                    .frame(maxWidth: 440, maxHeight: 440)
+                    .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+                    .scaleEffect(player.isPlaying ? 1 : 0.92)
+                    .animation(.spring(duration: 0.45, bounce: 0.25), value: player.isPlaying)
+                    .transition(.opacity)
+            }
             VStack(spacing: 4) {
                 Text(player.title).font(.title2.bold())
                 if !player.artist.isEmpty { link(player.artist, to: player.artistLinks.first) }
@@ -377,13 +388,9 @@ private struct LineSlider: View {
             let fraction = { (x: Double) in min(max((x - thumbWidth / 2) / travel, 0), 1) }
             ZStack(alignment: .leading) {
                 Capsule().fill(fill.map { AnyShapeStyle($0.opacity(0.3)) } ?? AnyShapeStyle(.primary.opacity(0.18)))
-                UnevenRoundedRectangle(
-                    bottomTrailingRadius: fill == nil ? 100 : 0, topTrailingRadius: fill == nil ? 100 : 0
-                )
-                .fill(fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary.opacity(isActive ? 0.9 : 0.6)))
-                .frame(width: filled + thumbWidth / 2)
+                FilledPart(width: filled + thumbWidth / 2, isRoundAtEnd: fill == nil)
+                    .fill(fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary.opacity(isActive ? 0.9 : 0.6)))
             }
-            .clipShape(.capsule)
             .frame(height: isActive && !hasThumb ? height + 3 : height)
             .overlay(alignment: .leading) {
                 if hasThumb {
@@ -410,6 +417,20 @@ private struct LineSlider: View {
         .accessibilityRepresentation {
             Slider(value: Binding(get: { value }, set: { onChange($0, true) }), in: 0...1) { Text(label) }
         }
+    }
+}
+
+/// The start of a capsule, up to `width`. A shape of its own, as clipping to the capsule can leave its end square.
+private struct FilledPart: Shape {
+    let width: Double
+    let isRoundAtEnd: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let filled = CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height)
+        let radius = isRoundAtEnd ? min(rect.height, width) / 2 : 0
+        return Capsule().path(in: rect).intersection(
+            UnevenRoundedRectangle(bottomTrailingRadius: radius, topTrailingRadius: radius).path(in: filled)
+        )
     }
 }
 

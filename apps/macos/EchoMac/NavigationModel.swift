@@ -71,7 +71,28 @@ final class NavigationModel {
     }
 
     /// The full player, which covers the whole window.
-    var showsPlayer = false
+    var showsPlayer = false {
+        didSet { if !showsPlayer { leaveVideoFullScreen() } }
+    }
+
+    /// Nothing but the video, over the whole screen. The full player waits behind it.
+    var showsVideoFullScreen = false
+    @ObservationIgnored private weak var fullScreenWindow: NSWindow?
+
+    func enterVideoFullScreen() {
+        showsVideoFullScreen = true
+        let window = NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.canBecomeMain }
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        fullScreenWindow = window
+        window.toggleFullScreen(nil)
+    }
+
+    /// Leaves the window as large as it was before.
+    func leaveVideoFullScreen() {
+        showsVideoFullScreen = false
+        if let window = fullScreenWindow, window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+        fullScreenWindow = nil
+    }
 
     var showsDockedPanel: Bool { panel != nil && player.hasMedia && !showsPlayer }
 
