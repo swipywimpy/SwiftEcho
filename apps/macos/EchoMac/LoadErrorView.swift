@@ -15,7 +15,7 @@ struct LoadErrorView: View {
             ContentUnavailableView {
                 Label("\(item.name) Sign-In Required", systemImage: "person.crop.circle")
             } description: {
-                Text("Sign in to your \(item.name) account to see this.")
+                Text(error)
             } actions: {
                 HStack(spacing: 10) {
                     SignInButton(item: item)
