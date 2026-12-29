@@ -11,12 +11,15 @@ import dev.brahmkshatriya.echo.app.playback.QueueMainTab
 import dev.brahmkshatriya.echo.app.playback.RepeatMode
 import dev.brahmkshatriya.echo.app.playback.isPlayableAudioFile
 import dev.brahmkshatriya.echo.app.playback.playLocalAudioFiles
+import dev.brahmkshatriya.echo.app.playback.resolveAudioQualityInfo
 import dev.brahmkshatriya.echo.app.ui.feed.FeedPageViewModel
 import dev.brahmkshatriya.echo.app.ui.main.ExtensionFeedScreenViewModel
 import dev.brahmkshatriya.echo.app.ui.main.HomeViewModel
 import dev.brahmkshatriya.echo.app.ui.main.LibraryViewModel
 import dev.brahmkshatriya.echo.app.ui.main.SearchViewModel
 import dev.brahmkshatriya.echo.app.ui.media.MediaViewModel
+import dev.brahmkshatriya.echo.app.ui.player.components.formatQualityOptionSubtitle
+import dev.brahmkshatriya.echo.app.ui.player.components.formatQualityOptionTitle
 import dev.brahmkshatriya.echo.extensions.kmplayer.kmplayerBuiltInExtension
 import dev.brahmkshatriya.echo.offline.MusicRoot
 import dev.brahmkshatriya.echo.offline.OFFLINE_EXTENSION_ID
@@ -24,6 +27,7 @@ import dev.brahmkshatriya.echo.offline.OfflineLibraryController
 import dev.brahmkshatriya.echo.offline.offlineBuiltInExtension
 import dev.brahmkshatriya.echo.offline.source.NativeLocalMusicSource
 import dev.brahmkshatriya.echo.models.Capability
+import dev.brahmkshatriya.echo.models.ItemAction
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +91,10 @@ class EchoMac(resourceRoot: String, dataName: String) {
     fun observeTimeline(onChange: (EchoTimeline) -> Unit): EchoSubscription =
         observe(::timeline, onChange)
 
+    /** Null while nothing is loaded. */
+    fun observeAudioQuality(onChange: (EchoAudioQuality?) -> Unit): EchoSubscription =
+        observe(::audioQuality, onChange)
+
     fun observeErrors(onChange: (List<EchoPlaybackError>) -> Unit): EchoSubscription =
         observe(
             {
@@ -108,6 +116,8 @@ class EchoMac(resourceRoot: String, dataName: String) {
         val media = session.currentMedia
         // Files opened directly have no extension, so there is no page to go to.
         val extensionId = media?.extensionId?.takeIf { runtime.extensions.get(it) != null }
+        val capabilities = extensionId?.let { runtime.extensions.get(it)?.handle?.capabilities }.orEmpty()
+        val actions = media?.sourceTrack?.actions.orEmpty()
         return EchoPlayerState(
             entryId = session.currentEntryId,
             hasMedia = media != null,
@@ -133,6 +143,34 @@ class EchoMac(resourceRoot: String, dataName: String) {
                 RepeatMode.One -> EchoRepeatMode.One
             },
             volume = session.volume.floatValue,
+            canLike = media?.sourceTrack != null && Capability.Like in capabilities,
+            isLiked = session.isFavourite(session.currentEntryId),
+            canStartRadio = Capability.Radio in capabilities && ItemAction.Radio in actions,
+            canShare = Capability.Share in capabilities && ItemAction.Share in actions,
+        )
+    }
+
+    private fun audioQuality(): EchoAudioQuality? {
+        val entryId = session.currentEntryId
+        val media = session.currentMedia ?: return null
+        val current = session.qualityFor(entryId) ?: return null
+        val live = session.audioInfoFor(entryId)
+        val options = media.availableQualities
+        return EchoAudioQuality(
+            label = resolveAudioQualityInfo(current, live).pillLabel(),
+            options = options.map { option ->
+                val isPlaying = option.id == current.id
+                val info = resolveAudioQualityInfo(option, live.takeIf { isPlaying })
+                val title = formatQualityOptionTitle(option, info)
+                EchoAudioQualityOption(
+                    id = option.id,
+                    title = title,
+                    details = formatQualityOptionSubtitle(option, info, title, isPlayingViaAuto = false),
+                    isPlaying = isPlaying,
+                )
+            },
+            canUseAuto = options.size > 1,
+            isAuto = session.isAutoQualityActiveFor(entryId),
         )
     }
 
@@ -364,6 +402,46 @@ class EchoMac(resourceRoot: String, dataName: String) {
     fun cycleRepeatMode() {
         session.repeatMode = session.repeatMode.next()
     }
+
+    /** The extension is told in the background. The like is undone if that fails. */
+    fun toggleLike() {
+        val entryId = session.currentEntryId
+        session.setFavourite(entryId, !session.isFavourite(entryId))
+    }
+
+    fun startTrackRadio() {
+        val media = session.currentMedia ?: return
+        val extensionId = media.extensionId ?: return
+        val track = media.sourceTrack ?: return
+        scope.launch {
+            runtime.playbackBridge.startRadio(extensionId, track).onFailure {
+                session.reportError("Could not start radio", it, extensionId = extensionId, header = "Extension Error")
+            }
+        }
+    }
+
+    /** [onUrl] is not called when the extension has no link for the track. */
+    fun fetchTrackUrl(onUrl: (String) -> Unit) {
+        val media = session.currentMedia ?: return
+        val extensionId = media.extensionId ?: return
+        val track = media.sourceTrack ?: return
+        val handle = runtime.extensions.get(extensionId)?.handle ?: return
+        scope.launch {
+            try {
+                handle.shareUrl(track).takeIf { it.isNotBlank() }?.let(onUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                session.reportError(
+                    "Could not share '${track.title}'", e, extensionId = extensionId, header = "Extension Error",
+                )
+            }
+        }
+    }
+
+    fun selectAudioQuality(id: String) = session.selectQuality(session.currentEntryId, id)
+
+    fun selectAutoAudioQuality() = session.selectAutoQuality(session.currentEntryId)
 
     fun setVolume(volume: Float) = session.setVolume(volume.coerceIn(0f, 1f))
 

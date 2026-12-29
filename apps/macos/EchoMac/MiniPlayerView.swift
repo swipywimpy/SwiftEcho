@@ -122,16 +122,33 @@ private struct VolumeButton: View {
 }
 
 /// Where the playing track can lead.
-private struct TrackMenu: View {
+struct TrackMenu: View {
     @Environment(PlayerModel.self) private var player
     @Environment(NavigationModel.self) private var navigation
+
+    private var isEmpty: Bool {
+        navigation.showsPlayer && player.albumLink == nil && player.artistLinks.isEmpty
+            && !player.canStartRadio && !player.canShare
+    }
 
     var body: some View {
         Menu("More", systemImage: "ellipsis") {
             PageLinks(album: player.albumLink, artists: player.artistLinks)
-            Divider()
-            Button("Show Full Player") { navigation.showsPlayer = true }
+            if player.canStartRadio || player.canShare {
+                Divider()
+                if player.canStartRadio {
+                    Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { player.startRadio() }
+                }
+                if player.canShare {
+                    Button("Copy Link", systemImage: "link") { player.copyLink() }
+                }
+            }
+            if !navigation.showsPlayer {
+                Divider()
+                Button("Show Full Player") { navigation.showsPlayer = true }
+            }
         }
+        .disabled(isEmpty)
         .labelStyle(.iconOnly)
         .menuStyle(.button)
         .menuIndicator(.hidden)

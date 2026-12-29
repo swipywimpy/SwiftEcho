@@ -23,6 +23,28 @@ data class EchoPlayerState(
     val repeatMode: EchoRepeatMode,
     /** From 0 to 1. */
     val volume: Float,
+    val canLike: Boolean,
+    val isLiked: Boolean,
+    val canStartRadio: Boolean,
+    val canShare: Boolean,
+)
+
+/** What the current track plays at, and what else its source offers. */
+data class EchoAudioQuality(
+    /** Short, like "160 kbps". */
+    val label: String,
+    val options: List<EchoAudioQualityOption>,
+    /** Auto is only a choice when there are several options. */
+    val canUseAuto: Boolean,
+    val isAuto: Boolean,
+)
+
+data class EchoAudioQualityOption(
+    val id: String,
+    val title: String,
+    val details: String?,
+    /** The one playing, whether it was picked by hand or by Auto. */
+    val isPlaying: Boolean,
 )
 
 enum class EchoRepeatMode { Off, All, One }

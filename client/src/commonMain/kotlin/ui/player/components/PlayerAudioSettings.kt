@@ -1324,7 +1324,7 @@ private fun buildAutoQualitySubtitle(
     }
 }
 
-private fun formatQualityOptionTitle(
+fun formatQualityOptionTitle(
     option: MediaQuality,
     info: ResolvedAudioQualityInfo,
 ): String {
@@ -1341,7 +1341,7 @@ private fun formatQualityOptionTitle(
     return primary.ifBlank { rawLabel.ifBlank { "Audio" } }
 }
 
-private fun formatQualityOptionSubtitle(
+fun formatQualityOptionSubtitle(
     option: MediaQuality,
     optionInfo: ResolvedAudioQualityInfo,
     title: String,

@@ -27,6 +27,11 @@ final class PlayerModel {
     private(set) var repeatMode = EchoRepeatMode.off
     private(set) var volume = 1.0
     private(set) var entryId: Int32 = -1
+    private(set) var canLike = false
+    private(set) var isLiked = false
+    private(set) var canStartRadio = false
+    private(set) var canShare = false
+    private(set) var audioQuality: EchoAudioQuality?
     private(set) var queue: [EchoQueueItem] = []
     /// Nil until lyrics are first shown.
     private(set) var lyrics: EchoLyricsState?
@@ -83,6 +88,9 @@ final class PlayerModel {
             engine.observeQueue { [weak self] queue in
                 MainActor.assumeIsolated { self?.queue = queue }
             },
+            engine.observeAudioQuality { [weak self] quality in
+                MainActor.assumeIsolated { self?.audioQuality = quality }
+            },
             engine.observeErrors { [weak self] errors in
                 MainActor.assumeIsolated {
                     self?.error = errors.first.map {
@@ -117,6 +125,16 @@ final class PlayerModel {
     func seek(toMs position: Double) { engine.seekTo(positionMs: position) }
     func toggleShuffle() { engine.toggleShuffle() }
     func cycleRepeatMode() { engine.cycleRepeatMode() }
+    func toggleLike() { engine.toggleLike() }
+    func startRadio() { engine.startTrackRadio() }
+    func copyLink() {
+        engine.fetchTrackUrl { url in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url, forType: .string)
+        }
+    }
+    func selectAudioQuality(_ id: String) { engine.selectAudioQuality(id: id) }
+    func selectAutoAudioQuality() { engine.selectAutoAudioQuality() }
     func setVolume(_ volume: Double) { engine.setVolume(volume: Float(volume)) }
     func setAppInForeground(_ foreground: Bool) { engine.setAppInForeground(foreground: foreground) }
 
@@ -200,6 +218,10 @@ final class PlayerModel {
         isShuffled = state.isShuffled
         repeatMode = state.repeatMode
         volume = Double(state.volume)
+        canLike = state.canLike
+        isLiked = state.isLiked
+        canStartRadio = state.canStartRadio
+        canShare = state.canShare
         if artworkUri != state.artworkUri {
             artworkUri = state.artworkUri
             loadArtwork(state.artworkUri, headers: state.artworkHeaders)

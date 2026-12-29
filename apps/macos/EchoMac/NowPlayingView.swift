@@ -42,6 +42,16 @@ struct NowPlayingView: View {
                 if !player.album.isEmpty { link(player.album, to: player.albumLink).opacity(0.8) }
             }
             .lineLimit(1)
+            // As wide as the buttons on both sides, which keeps the name in the middle.
+            .padding(.horizontal, 76)
+            .frame(maxWidth: 440)
+            .overlay(alignment: .trailing) {
+                HStack(spacing: 4) {
+                    if player.canLike { LikeButton() }
+                    TrackMenu()
+                }
+                .font(.system(size: 17))
+            }
             SeekBar().frame(maxWidth: 440)
             HStack(spacing: 18) {
                 ShuffleButton()
@@ -51,6 +61,7 @@ struct NowPlayingView: View {
             .padding(.horizontal, 24)
             .frame(height: 76)
             .clearGlass(in: .capsule)
+            if let quality = player.audioQuality { AudioQualityMenu(quality: quality) }
             HStack(spacing: 16) {
                 PanelButton(kind: .lyrics)
                 VolumeSlider()
@@ -115,6 +126,75 @@ struct ArtworkView: View {
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
             .accessibilityLabel("Artwork")
+    }
+}
+
+private struct LikeButton: View {
+    @Environment(PlayerModel.self) private var player
+
+    var body: some View {
+        Button(player.isLiked ? "Unlike" : "Like", systemImage: player.isLiked ? "heart.fill" : "heart") {
+            player.toggleLike()
+        }
+        .labelStyle(.iconOnly)
+        .contentTransition(.symbolEffect(.replace))
+        .buttonStyle(PlayerButtonStyle())
+        .help(player.isLiked ? "Unlike" : "Like")
+    }
+}
+
+/// Shows what the track plays at, and opens the other choices its source has.
+private struct AudioQualityMenu: View {
+    @Environment(PlayerModel.self) private var player
+    let quality: EchoAudioQuality
+
+    var body: some View {
+        Menu {
+            Section("Audio Quality") {
+                if quality.canUseAuto {
+                    choice("Auto", details: "Adjusts to network speed", isOn: quality.isAuto) {
+                        player.selectAutoAudioQuality()
+                    }
+                }
+                ForEach(quality.options, id: \.id) { option in
+                    choice(option.title, details: option.details, isOn: option.isPlaying && !quality.isAuto) {
+                        player.selectAudioQuality(option.id)
+                    }
+                }
+            }
+        } label: {
+            Label(quality.label, systemImage: "waveform")
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(PillButtonStyle())
+        .fixedSize()
+        .help("Audio Quality")
+        .accessibilityLabel("Audio Quality, \(quality.label)")
+    }
+
+    private func choice(
+        _ title: String, details: String?, isOn: Bool, select: @escaping () -> Void
+    ) -> some View {
+        Toggle(isOn: Binding(get: { isOn }, set: { _ in select() })) {
+            Text(title)
+            if let details { Text(details) }
+        }
+    }
+}
+
+private struct PillButtonStyle: ButtonStyle {
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.medium).monospacedDigit())
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(.primary.opacity(isHovered ? 0.2 : 0.12), in: .capsule)
+            .contentShape(.capsule)
+            .onHover { isHovered = $0 }
+            .animation(.easeOut(duration: 0.15), value: isHovered)
     }
 }
 
